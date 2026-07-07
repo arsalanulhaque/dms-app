@@ -80,6 +80,12 @@ const customGridStyles = {
   }
 };
 
+const DeviceSchoolEmptyOverlay = () => (
+  <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
+    <Typography color="text.secondary">No devices found for this school.</Typography>
+  </Box>
+);
+
 const CustomToolbar = () => (
   <Box sx={{ 
     p: 2, 
@@ -252,7 +258,13 @@ const Grid = (props) => {
     return raw;
   };
 
+  const isDeviceSchoolFilter = window.location.pathname === '/managedevices'
+    && /^device\/\d+$/.test(props.api || '');
+
   useEffect(() => {
+    let cancelled = false;
+    setRows([]);
+
     const session = getSession();
     setReload(props.reload);
     session?.data.forEach((item) => {
@@ -277,6 +289,8 @@ const Grid = (props) => {
     });
 
     FetchData(props.api, 'get', null, (result) => {
+      if (cancelled) return;
+
       if (result.error === false) {
         // Special handling for policy data - group actions by menu and role
         if (window.location.pathname === '/managepolicies') {
@@ -302,13 +316,16 @@ const Grid = (props) => {
           result.data = Object.values(groupedPolicies);
         }
 
-        result.data.forEach(obj => {
+        const data = result.data ?? [];
+        data.forEach(obj => {
           obj.id = obj?.DeviceID || obj?.DeviceStatusID || obj?.PreviligeID || obj?.SchoolID || obj?.UserID || obj?.PreviligeSchoolID || obj?.ActionID || obj?.MenuID || obj.PreviligeMenuActionsID;
         });
 
-        if (result?.data?.length > 0) {
+        setRows(data);
+
+        if (data.length > 0) {
           let _columns = [];
-          let keys = Object.keys(result.data[0]);
+          let keys = Object.keys(data[0]).filter((key) => key !== 'is_active');
 
           if (getSession()?.isAppDeveloper === false) {
             let index = keys.findIndex(e => e.toLowerCase() === 'schoolname');
@@ -408,11 +425,14 @@ const Grid = (props) => {
             });
           }
 
-          setRows(result.data);
           setColumns(_columns);
         }
       }
     });
+
+    return () => {
+      cancelled = true;
+    };
   }, [props.api, props.reload, reloadGrid, addActionCols]);
 
   return (
@@ -439,6 +459,7 @@ const Grid = (props) => {
           columns={columns}
           slots={{
             toolbar: CustomToolbar,
+            ...(isDeviceSchoolFilter ? { noRowsOverlay: DeviceSchoolEmptyOverlay } : {}),
           }}
           sx={customGridStyles}
           initialState={{
@@ -452,6 +473,7 @@ const Grid = (props) => {
                 FKDeviceID: false,
                 FKUserID: false,
                 Password: false,
+                is_active: false,
               },
             },
             pagination: {

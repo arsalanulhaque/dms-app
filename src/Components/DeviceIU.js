@@ -19,6 +19,9 @@ const mapDeviceErrorMessage = (rawMessage) => {
     if (/asset/i.test(message)) {
         return 'This Asset ID is already in use in this school. Please enter a unique Asset ID.';
     }
+    if (/barcode/i.test(message)) {
+        return 'This barcode is already in use in this school. Please enter a unique barcode.';
+    }
     if (/(imei|mac)/i.test(message) && /(duplicate|exists|already)/i.test(message)) {
         return 'This IMEI / MAC address is already in use. Please enter a unique value.';
     }
