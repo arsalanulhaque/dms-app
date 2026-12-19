@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import useSession from "../Context/SessionContext";
 import FetchData from "../Hooks/FetchData";
 import Header from "../Components/Header";
+import Sidebar from "../Components/Sidebar";
 import DeviceList from "../Components/DeviceList";
 import {
   Box,
@@ -229,7 +230,9 @@ function Search() {
   return (
     <>
       <Header />
-      <Container maxWidth="xl" sx={{ mt: 10, mb: 4 }}>
+      <Sidebar />
+      <main id="main" className="main">
+      <Container maxWidth="xl" sx={{ mb: 4 }}>
         {/* Breadcrumb Navigation */}
         <Paper
           elevation={0}
@@ -457,6 +460,7 @@ function Search() {
           </Paper>
         )}
       </Container>
+      </main>
     </>
   );
 }

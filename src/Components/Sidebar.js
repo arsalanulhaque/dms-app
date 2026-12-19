@@ -64,6 +64,11 @@ function Sidebar() {
       arr.unshift(homeItem);
     }
 
+    // Staff land on the scan page, so always give them a way back to it
+    if (!sessionData.isAdmin && !arr.some((item) => item.Link === "/search")) {
+      arr.unshift({ Link: "/search", MenuName: "Scan Devices", Icon: "home" });
+    }
+
     setNav(arr);
   }, []);
 
