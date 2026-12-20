@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Box, Button, Checkbox, FormControlLabel, Paper, TextField, Typography } from '@mui/material';
 import { Close, DeleteOutline, DeleteSweep, FactCheck, MoveDown, PhonelinkSetup, Restore, SearchOff, TaskAlt } from '@mui/icons-material';
 import { AuditFields, FormDialog, Pick, RESULT_LABELS, RoomPicker, STATUSES, addMonths, isMissing, isOut, items, today, useModule } from './shared';
+import { ItemRows, MOST, makeRows } from './ItemRows';
 
 // Runs once each time a pop-up opens, to fill it with fresh values
 export const useOnOpen = (open, run) => {
@@ -37,11 +38,27 @@ export const AssetForm = ({ open, asset, onClose, onSaved }) => {
     const editing = Boolean(asset?.AmAssetID);
     const category = places.categories.find((c) => c.CategoryID === Number(form.CategoryID))?.CategoryName;
     const InDms = form.InDms ?? (editing ? Boolean(asset.DeviceID) && !asset.DeviceRemoved : !FIXED.test(category || ''));
-    useOnOpen(open, () => setForm({ AssetStatus: 'Active', ...asset }));
+    const [many, setMany] = useState('1');
+    const [rows, setRows] = useState([]);
+    useOnOpen(open, () => { setForm({ AssetStatus: 'Active', ...asset }); setMany('1'); setRows([]); });
+    const bulk = !editing && rows.length > 1;
+    const changeMany = (value) => {
+        setMany(value);
+        const n = Math.min(Math.floor(Number(value)) || 1, MOST);
+        // The first row starts with what was already typed for a single item
+        setRows((old) => (n > 1 ? makeRows(n, old.length ? old : [{ AssetTag: form.AssetTag, SerialNumber: form.SerialNumber, BarCode: form.BarCode }]) : old.slice(0, 1)));
+    };
     const set = (name) => (value) => setForm((old) => ({ ...old, [name]: value }));
     const field = (name, label, extra) => <TextField size="small" label={label} value={form[name] ?? ''} onChange={(e) => set(name)(e.target.value)} {...extra} />;
     const save = async () => {
         const body = { ...form, InDms: can.devices ? InDms : undefined };
+        if (!editing && !(/^\d+$/.test(many.trim()) && Number(many) >= 1 && Number(many) <= MOST)) throw new Error(`In "How many?", type a number from 1 to ${MOST}.`);
+        if (bulk) {
+            const { added } = await api('post', 'assets/bulk', { ...body, Items: rows });
+            notify(`${items(added)} added${can.devices ? (InDms ? ', and they are in DMS Devices' : ' to the asset inventory only, not to DMS') : ''}.`);
+            onSaved();
+            return;
+        }
         const result = editing ? await api('put', `assets/${asset.AmAssetID}`, body) : await api('post', 'assets', body);
         notify(`${form.AssetName} saved${can.devices ? (InDms ? ', and it is in DMS Devices' : ' in the asset inventory only, not in DMS') : ''}.`);
         onSaved(result?.id);
@@ -49,27 +66,29 @@ export const AssetForm = ({ open, asset, onClose, onSaved }) => {
     const two = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } };
     const date = { type: 'date', InputLabelProps: { shrink: true } };
     return (
-        <FormDialog open={open} title={editing ? `Edit ${asset.AssetName}` : 'Add asset'} onClose={onClose} onSave={save} width="md">
+        <FormDialog open={open} title={editing ? `Edit ${asset.AssetName}` : 'Add asset'} onClose={onClose} onSave={save} saveLabel={bulk ? `Add ${items(rows.length)}` : 'Save'} width="md">
+            {!editing && <TextField size="small" type="number" label="How many?" value={many} onChange={(e) => changeMany(e.target.value)} onFocus={(e) => e.target.select()} inputProps={{ min: 1, max: MOST }} sx={{ maxWidth: 420 }} helperText={bulk ? 'Fill in the details they share once. Each item has its own row further down.' : 'To add several of the same, such as 10 iPads, type 10 here.'} />}
             {can.devices && (
                 <Box>
-                    <FormControlLabel control={<Checkbox checked={InDms} onChange={(e) => set('InDms')(e.target.checked)} />} label="Staff can book this in DMS" />
-                    <Typography variant="body2" color="text.secondary" sx={{ pl: 4 }}>{InDms ? 'It also shows on the DMS Devices page with its name, asset ID, barcode, model and serial number.' : 'It stays in the asset inventory only.'}</Typography>
+                    <FormControlLabel control={<Checkbox checked={InDms} onChange={(e) => set('InDms')(e.target.checked)} />} label={`Staff can book ${bulk ? 'these' : 'this'} in DMS`} />
+                    <Typography variant="body2" color="text.secondary" sx={{ pl: 4 }}>{InDms ? `${bulk ? 'They also show' : 'It also shows'} on the DMS Devices page with the name, asset ID, barcode, model and serial number.` : `${bulk ? 'They stay' : 'It stays'} in the asset inventory only.`}</Typography>
                 </Box>
             )}
             <Box sx={two}>
                 {field('AssetName', 'Asset name', { required: true, autoFocus: true })}
                 <CategoryPicker value={form.CategoryID} onChange={set('CategoryID')} />
-                {field('AssetTag', 'Asset ID', { helperText: editing ? '' : 'Leave empty to create one' })}
-                {field('SerialNumber', 'Serial number or IMEI')}
+                {!bulk && field('AssetTag', 'Asset ID', { helperText: editing ? '' : 'Leave empty to create one' })}
+                {!bulk && field('SerialNumber', 'Serial number or IMEI')}
                 {field('Manufacturer', 'Manufacturer')}
                 {field('Model', 'Model')}
                 <RoomPicker value={form.RoomID} onChange={set('RoomID')} label="Belongs in" />
                 <Pick label="Status" value={form.AssetStatus} onChange={set('AssetStatus')} options={STATUSES} />
-                {field('BarCode', 'Barcode', { helperText: InDms ? 'Leave empty to use the asset ID' : '' })}
-                {field('PurchaseCost', 'Purchase cost (£)', { inputProps: { inputMode: 'decimal' } })}
+                {!bulk && field('BarCode', 'Barcode', { helperText: InDms ? 'Leave empty to use the asset ID' : '' })}
+                {field('PurchaseCost', bulk ? 'Purchase cost of one (£)' : 'Purchase cost (£)', { inputProps: { inputMode: 'decimal' } })}
                 {field('PurchaseDate', 'Purchase date', date)}
                 {field('WarrantyExpiry', 'Warranty expiry', date)}
             </Box>
+            {bulk && <ItemRows rows={rows} setRows={setRows} name={form.AssetName || ''} inDms={InDms} notify={notify} />}
             <AuditFields form={form} setForm={setForm} before={asset} />
             {field('Notes', 'Notes', { multiline: true, minRows: 2 })}
         </FormDialog>

@@ -64,7 +64,7 @@ export const Register = () => {
             {filtered && <Button size="small" onClick={() => { setParams({}, { replace: true }); setSelected([]); }} sx={{ mb: 1 }}>Clear filters</Button>}
             <AssetBrowser rows={rows} selected={selected} onSelect={setSelected} empty="No items match. Try clearing the filters." />
             <SelectedActions assets={rows.filter((a) => selected.includes(a.AmAssetID))} onClear={() => setSelected([])} onDone={done} />
-            <AssetForm open={adding} onClose={closeForm} onSaved={(id) => { reloadPlaces(); navigate(`${BASE}/assets/${id}`); }} />
+            <AssetForm open={adding} onClose={closeForm} onSaved={(id) => { if (id) { reloadPlaces(); navigate(`${BASE}/assets/${id}`); } else { closeForm(); done(); } }} />
         </Panel>
     );
 };

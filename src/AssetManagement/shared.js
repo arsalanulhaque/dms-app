@@ -211,8 +211,8 @@ export const FormDialog = ({ open, title, children, onClose, onSave, saveLabel =
             <form onSubmit={submit} noValidate>
                 <DialogTitle>{title}</DialogTitle>
                 <DialogContent>
-                    {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-                    <Box sx={{ display: 'grid', gap: 2, pt: 1 }}>{children}</Box>
+                    {error && <Alert severity="error" sx={{ mb: 2 }} ref={(box) => box?.scrollIntoView({ block: 'nearest' })}>{error}</Alert>}
+                    <Box sx={{ display: 'grid', gap: 2, pt: 1, '& > *': { minWidth: 0 } }}>{children}</Box>
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2 }}>
                     <Button onClick={onClose} disabled={busy}>Cancel</Button>
