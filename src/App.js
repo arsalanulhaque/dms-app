@@ -16,6 +16,8 @@ import Schools from './Components/Schools'
 import Users from './Components/Users';
 import WeeklyReport from './Components/WeeklyReport';
 import ReminderSettings from './Components/ReminderSettings';
+import AssetManagement from './AssetManagement';
+import Modules from './AssetManagement/Modules';
 import './style.css';
 import {  Routes } from "react-router-dom";
 import { BrowserRouter, Route, } from 'react-router-dom';
@@ -46,6 +48,8 @@ function AppWrapper() {
           <Route path='/uploadbulkdevices' element={<DevicesBulk />} />
           <Route path='/weekly-report' element={<WeeklyReport />} />
           <Route path='/reminder-settings' element={<ReminderSettings />} />
+          <Route path='/modules' element={<Modules />} />
+          <Route path='/assetmanagement/*' element={<AssetManagement />} />
           
         </Routes>
       </BrowserRouter>
