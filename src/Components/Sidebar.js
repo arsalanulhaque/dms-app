@@ -14,6 +14,9 @@ import iconWeeklyReport from "../assets/img/report.png";
 import iconBulkUpload from "../assets/img/bulk.png";
 import iconHistory from "../assets/img/history.png";
 import iconReminder from "../assets/img/bell-icon.png";
+import iconAssets from "../assets/img/assets.svg";
+import iconAudit from "../assets/img/audit.svg";
+import iconSwitch from "../assets/img/switch.svg";
 
 // Icon mapping for optimization
 const iconMap = {
@@ -29,9 +32,13 @@ const iconMap = {
   ReminderSettings: iconReminder,
   upload: iconBulkUpload,
   status: iconHistory,
+  assets: iconAssets,
+  audit: iconAudit,
+  switch: iconSwitch,
 };
 
-function Sidebar() {
+// items: a module's own menu. Without it, the menu comes from the user's role.
+function Sidebar({ items }) {
   const [getSession] = useSession();
   const [nav, setNav] = useState([]);
   const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -69,11 +76,19 @@ function Sidebar() {
       arr.unshift({ Link: "/search", MenuName: "Scan Devices", Icon: "home" });
     }
 
+    // Asset Management is a module of its own, reached from the module screen
+    const assets = arr.findIndex((item) => item.Link === "/assetmanagement");
+    if (assets >= 0) {
+      arr.splice(assets, 1);
+      arr.push({ Link: "/modules", MenuName: "Switch module", Icon: "switch" });
+    }
+
     setNav(arr);
   }, []);
 
   // Helper to check if a nav item is active
   const isActive = (link) => {
+    if (link === "/assetmanagement") return location.pathname === link; // that module's home page
     // Exact match or startsWith for subroutes
     return location.pathname === link || location.pathname.startsWith(link + "/");
   };
@@ -127,7 +142,8 @@ function Sidebar() {
         style={{ boxShadow: "2px 0 12px rgba(0,0,0,0.07)" }}
       >
         <ul className="sidebar-nav" id="sidebar-nav" style={{ padding: 0, margin: 0 }}>
-          {nav.map((item, idx) => (
+          {/* The first place is the big red Home entry, which a module's own menu leaves empty */}
+          {(items ? [null, ...items] : nav).map((item, idx) => item && (
             <li
               className={`nav-item${isActive(item.Link) ? " active-tab" : ""}${idx === 0 ? " nav-item-home" : ""}`}
               key={item.MenuName}

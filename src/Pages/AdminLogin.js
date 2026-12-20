@@ -7,6 +7,7 @@ import useSession from "../Context/SessionContext";
 import { useNavigate } from "react-router-dom";
 import Alert from "react-bootstrap/Alert";
 import iconLogin from "../assets/img/login_icon.png";
+import { hasAssetManagement } from "../AssetManagement/Modules";
 
 function AdminLogin() {
   const [, setSession] = useSession();
@@ -63,9 +64,12 @@ function AdminLogin() {
               emailID: result?.data?.data[0]?.EmailID,
               previligeID: result?.data?.data[0]?.PreviligeID,
               supervisorEmailID: result?.data?.data[0]?.SupervisorEmailID,
+              assetToken: result?.data?.assetToken, // for the Asset Management pages
             };
             setSession(session);
-            session?.isAdmin === true
+            hasAssetManagement(session)
+              ? navigate("/modules") // choose between the two modules
+              : session?.isAdmin === true
               ? navigate("/dashboard")
               : navigate("/search");
           } else {
