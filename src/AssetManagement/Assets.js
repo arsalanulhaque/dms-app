@@ -97,7 +97,7 @@ export const AssetPage = () => {
     const disposed = isOut(asset);
     const missing = isMissing(asset);
     const done = () => { setDialog(''); reload(); reloadPlaces(); };
-    const details = [['Asset ID', asset.AssetTag], ['Serial number', asset.SerialNumber], ['Category', asset.CategoryName], ['Manufacturer', asset.Manufacturer], ['Model', asset.Model], ['Barcode', asset.BarCode], ['IMEI in DMS', asset.IMEI !== asset.SerialNumber && !/^NO-IMEI-/.test(asset.IMEI || '') && asset.IMEI],
+    const details = [['Asset ID', asset.AssetTag], ['Serial number', asset.SerialNumber], ['Category', asset.CategoryName], ['Manufacturer', asset.Manufacturer], ['Model', asset.Model], ['Barcode', asset.BarCode], ['IMEI in DMS', !/^NO-IMEI-/.test(asset.IMEI || '') && asset.IMEI],
         ['Staff can book it in DMS', asset.DeviceID && !asset.DeviceRemoved ? 'Yes' : 'No'],
         ['Building', asset.BuildingName], ['Floor', asset.Floor], ['Department', asset.Department], ['Purchase date', showDate(asset.PurchaseDate)],
         ['Purchase cost', asset.PurchaseCost === null ? '' : `£${Number(asset.PurchaseCost).toFixed(2)}`], ['Warranty expiry', showDate(asset.WarrantyExpiry)], ['Added to register', showDate(asset.DateAdded)],

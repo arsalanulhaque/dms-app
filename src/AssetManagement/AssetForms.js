@@ -63,6 +63,10 @@ export const AssetForm = ({ open, asset, onClose, onSaved }) => {
         notify(`${form.AssetName} saved${can.devices ? (InDms ? ', and it is in DMS Devices' : ' in the asset inventory only, not in DMS') : ''}.`);
         onSaved(result?.id);
     };
+    // DMS may have an IMEI of its own, for a device that was added there
+    const ownImei = editing && asset.IMEI && asset.IMEI !== asset.SerialNumber && !/^NO-IMEI-/.test(asset.IMEI);
+    const typed = form.SerialNumber && form.SerialNumber !== asset?.SerialNumber;
+    const imeiHint = !InDms ? '' : !ownImei ? 'Shows as the IMEI in DMS' : typed ? `Replaces the IMEI in DMS, ${asset.IMEI}` : `The IMEI in DMS is ${asset.IMEI}`;
     const two = { display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } };
     const date = { type: 'date', InputLabelProps: { shrink: true } };
     return (
@@ -71,14 +75,14 @@ export const AssetForm = ({ open, asset, onClose, onSaved }) => {
             {can.devices && (
                 <Box>
                     <FormControlLabel control={<Checkbox checked={InDms} onChange={(e) => set('InDms')(e.target.checked)} />} label={`Staff can book ${bulk ? 'these' : 'this'} in DMS`} />
-                    <Typography variant="body2" color="text.secondary" sx={{ pl: 4 }}>{InDms ? `${bulk ? 'They also show' : 'It also shows'} on the DMS Devices page with the name, asset ID, barcode, model and serial number.` : `${bulk ? 'They stay' : 'It stays'} in the asset inventory only.`}</Typography>
+                    <Typography variant="body2" color="text.secondary" sx={{ pl: 4 }}>{InDms ? `${bulk ? 'They also show' : 'It also shows'} on the DMS Devices page with the name, asset ID, barcode and model. The serial number shows there as the IMEI.` : `${bulk ? 'They stay' : 'It stays'} in the asset inventory only.`}</Typography>
                 </Box>
             )}
             <Box sx={two}>
                 {field('AssetName', 'Asset name', { required: true, autoFocus: true })}
                 <CategoryPicker value={form.CategoryID} onChange={set('CategoryID')} />
                 {!bulk && field('AssetTag', 'Asset ID', { helperText: editing ? '' : 'Leave empty to create one' })}
-                {!bulk && field('SerialNumber', 'Serial number or IMEI')}
+                {!bulk && field('SerialNumber', 'Serial number or IMEI', { helperText: imeiHint })}
                 {field('Manufacturer', 'Manufacturer')}
                 {field('Model', 'Model')}
                 <RoomPicker value={form.RoomID} onChange={set('RoomID')} label="Belongs in" />
@@ -122,7 +126,7 @@ export const WAYS = {
         text: 'For items that have left the school. They go to the Disposed container, and their history is kept. Staff can no longer book them in DMS. You can restore them.' },
     delete: { title: 'Delete', button: 'Delete', done: 'moved to the Deleted container', reason: 'Reason (optional)', hint: 'For example: added by mistake',
         text: 'For items that should not be in the register. They go to the Deleted container, and their history is kept. Staff can no longer book them in DMS. You can restore them.' },
-    dms: { title: 'Add to DMS:', button: 'Add to DMS', done: 'now on the DMS Devices page', text: 'Staff will be able to book them. DMS shows the name, asset ID, barcode, model and serial number. Items that are in DMS already stay as they are.' },
+    dms: { title: 'Add to DMS:', button: 'Add to DMS', done: 'now on the DMS Devices page', text: 'Staff will be able to book them. DMS shows the name, asset ID, barcode and model, and the serial number as the IMEI. Items that are in DMS already stay as they are.' },
     restore: { title: 'Restore', button: 'Restore', done: 'back in the register', text: 'This puts them back in the register, in the room where they were, with the status Active.' },
 };
 export const OutDialog = ({ way, assets, onClose, onSaved }) => {

@@ -144,7 +144,7 @@ export const BuildingPage = () => {
                 text={[building.IsMain ? 'Main building of the school' : `Inside ${main.BuildingName}`, ...counts(building)].join(', ')}>
                 {can.update && <Button startIcon={<EditOutlined />} onClick={() => setDialog('building')}>Edit</Button>}
                 {can.remove && !building.IsMain && <Button color="error" startIcon={<DeleteOutline />} onClick={remove}>Delete building</Button>}
-                {can.create && building.IsMain && <Button variant="outlined" startIcon={<Add />} onClick={() => setDialog('addBuilding')}>Add building</Button>}
+                {can.create && Boolean(building.IsMain) && <Button variant="outlined" startIcon={<Add />} onClick={() => setDialog('addBuilding')}>Add building</Button>}
                 {can.create && <Button variant="contained" startIcon={<Add />} onClick={() => { setFloor(''); setDialog('room'); }}>Add room</Button>}
             </PlaceCard>
             <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'center', mb: 2 }}>
@@ -178,7 +178,7 @@ export const BuildingPage = () => {
                     </Table>
                 </Panel>
             )}
-            {!words && building.IsMain && (
+            {!words && Boolean(building.IsMain) && (
                 <Panel title="Missing, disposed and deleted">
                     <Box sx={GRID}><Tile dashed to={`${BASE}/rooms/missing`} icon={<SearchOff sx={{ fontSize: 40, color: places.missing > 0 ? '#d32f2f' : '#6b7688' }} />} title="Missing" lines={[items(places.missing)]} />
                         <Tile dashed to={`${BASE}/rooms/disposed`} icon={<DeleteSweep sx={{ fontSize: 40, color: '#6b7688' }} />} title="Disposed" lines={[items(places.disposed)]} />
