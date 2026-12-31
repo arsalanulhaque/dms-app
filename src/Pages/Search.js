@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import useSession from "../Context/SessionContext";
 import FetchData from "../Hooks/FetchData";
 import Header from "../Components/Header";
+import BackButton from '../Components/BackButton';
 import Sidebar from "../Components/Sidebar";
 import DeviceList from "../Components/DeviceList";
 import {
@@ -251,6 +252,8 @@ function Search() {
             backgroundColor: "transparent",
           }}
         >
+          <Box sx={{ display: "flex", alignItems: "center" }}>
+          <BackButton />
           <Breadcrumbs aria-label="breadcrumb">
             {getSession()?.isAdmin === true && (
               <Link
@@ -274,6 +277,7 @@ function Search() {
               Search
             </Typography>
           </Breadcrumbs>
+          </Box>
 
           {(lstIssuedDevices.length > 0 ||
             lstAvailableDevices.length > 0 ||

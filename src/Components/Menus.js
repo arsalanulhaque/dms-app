@@ -1,6 +1,7 @@
 
 import { useState } from 'react';
 import Header from './Header';
+import BackButton from './BackButton';
 import Sidebar from './Sidebar';
 import Grid from './Controls/Grid';
 import MenusIU from './MenusIU'
@@ -48,7 +49,8 @@ function Menus() {
                         <div className="card-header">
                             <div className='row mb-2'>
                                 <div className='col'>
-                                    <div className="pagetitle">
+                                    <div className="pagetitle d-flex align-items-center">
+                                        <BackButton />
                                         <h1>Manage Menus</h1>
                                     </div>
                                 </div>

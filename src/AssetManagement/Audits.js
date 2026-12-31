@@ -255,7 +255,7 @@ export const AuditPage = () => {
                     <List dense disablePadding>
                         {[{ key: ALL, name: 'All rooms', total: audit.total, done: Number(audit.checked) }, ...groups.values()].map((g) => (
                             <ListItemButton key={g.key} selected={room === g.key} onClick={() => { setRoom(g.key); setScan(null); setCode(''); }} sx={{ borderRadius: 1 }}>
-                                <ListItemText primary={g.name} secondary={g.done === g.total ? `All ${g.total} checked` : `${g.done} of ${g.total} checked`} secondaryTypographyProps={{ color: g.done === g.total ? 'success.main' : 'text.secondary' }} />
+                                <ListItemText primary={g.name} secondary={g.done === g.total ? `All ${g.total} checked` : `${g.done} of ${g.total} checked`} primaryTypographyProps={{ fontWeight: 700, fontSize: '0.95rem', color: '#012970' }} secondaryTypographyProps={{ color: g.done === g.total ? 'success.main' : 'text.secondary' }} />
                             </ListItemButton>
                         ))}
                     </List>

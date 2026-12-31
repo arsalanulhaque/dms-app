@@ -1,5 +1,6 @@
 
 import Header from './Header';
+import BackButton from './BackButton';
 import Sidebar from './Sidebar';
 import Grid from './Controls/Grid';
 import useSession from '../Context/SessionContext'
@@ -19,7 +20,8 @@ function DeviceStatus() {
                         <div className="card-header">
                             <div className='row mb-2'>
                                 <div className='col'>
-                                    <div className="pagetitle">
+                                    <div className="pagetitle d-flex align-items-center">
+                                        <BackButton />
                                         <h1>Device History</h1>
                                     </div>
                                 </div>

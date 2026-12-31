@@ -62,6 +62,48 @@ const RoomsToAdd = ({ found }) => {
     );
 };
 
+// Every item that Import will add, to check before anything is saved
+const AT_ONCE = 200;
+const HEADINGS = ['Row in file', 'Name', 'Asset ID', 'Serial number', 'MAC address', 'Category', 'Room', 'Status'];
+const ItemsToAdd = ({ list }) => {
+    const [text, setText] = useState('');
+    const [most, setMost] = useState(AT_ONCE);
+    useEffect(() => setMost(AT_ONCE), [list, text]);
+    if (!list.length) return null;
+    const words = text.toLowerCase().split(/\s+/).filter(Boolean);
+    const found = list.filter((i) => {
+        const all = [i.name, i.id, i.serial, i.mac, i.category, i.room || 'No room', i.status].filter(Boolean).join('\n').toLowerCase();
+        return words.every((word) => all.includes(word));
+    });
+    return (
+        <Box sx={{ mb: 2.5 }}>
+            <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', mb: 1 }}>
+                <Typography sx={{ fontWeight: 600, color: '#012970' }}>Items that will be added ({words.length ? `${found.length} of ${list.length}` : list.length})</Typography>
+                <TextField size="small" label="Find in this list" value={text} onChange={(e) => setText(e.target.value)} sx={{ width: 280, maxWidth: '100%' }} />
+            </Box>
+            <Scroll height={460}>
+                <Table size="small" stickyHeader>
+                    <TableHead><TableRow>{HEADINGS.map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+                    <TableBody>
+                        {found.slice(0, most).map((i) => (
+                            <TableRow key={i.row}>
+                                <TableCell sx={{ color: 'text.secondary' }}>{i.row}</TableCell><TableCell sx={{ fontWeight: 600 }}>{i.name}</TableCell><TableCell>{i.id || 'made for you'}</TableCell><TableCell>{i.serial}</TableCell>
+                                <TableCell>{i.mac}</TableCell><TableCell>{i.category}</TableCell><TableCell>{i.room || 'No room'}</TableCell><TableCell>{i.status}</TableCell>
+                            </TableRow>
+                        ))}
+                        {!found.length && <TableRow><TableCell colSpan={HEADINGS.length}>Nothing in the list matches.</TableCell></TableRow>}
+                    </TableBody>
+                </Table>
+            </Scroll>
+            {found.length > most && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                    The first {most} of {found.length} are shown. <Button size="small" onClick={() => setMost(most + 500)} sx={{ textTransform: 'none' }}>Show more</Button>
+                </Typography>
+            )}
+        </Box>
+    );
+};
+
 // Where an item is can be one column or several. Only the ones this file has are shown.
 const PLACE = ['Building', 'Floor', 'Room', 'RoomNumber', 'Cabinet'];
 const fieldsToShow = ({ fields, columns }) => {
@@ -224,17 +266,7 @@ export default function Import() {
                         <Problems severity="info" title={`${found.noteCount} ${found.noteCount === 1 ? 'detail needs' : 'details need'} a look. These items are still imported.`} rows={found.notes} total={found.noteCount} />
                         <RoomsToAdd found={found} />
                         {found.categories.length > 0 && <Typography sx={{ mb: 2.5 }}><b>New categories:</b> {found.categories.join(', ')}</Typography>}
-                        {found.examples.length > 0 && (
-                            <Box sx={{ mb: 2.5 }}>
-                                <Typography sx={{ fontWeight: 600, color: '#012970', mb: 1 }}>The first items will look like this</Typography>
-                                <Scroll>
-                                    <Table size="small">
-                                        <TableHead><TableRow>{['Name', 'Asset ID', 'Serial number', 'MAC address', 'Category', 'Room', 'Status'].map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
-                                        <TableBody>{found.examples.map((e, i) => <TableRow key={i}><TableCell>{e.name}</TableCell><TableCell>{e.id || 'made for you'}</TableCell><TableCell>{e.serial}</TableCell><TableCell>{e.mac}</TableCell><TableCell>{e.category}</TableCell><TableCell>{e.room || 'No room'}</TableCell><TableCell>{e.status}</TableCell></TableRow>)}</TableBody>
-                                    </Table>
-                                </Scroll>
-                            </Box>
-                        )}
+                        <ItemsToAdd list={found.items} />
                         {nothing
                             ? <Alert severity="info">There is nothing new in this file.</Alert>
                             : <Button variant="contained" size="large" onClick={run} disabled={Boolean(busy) || Boolean(error)}>{totals.add ? `Import ${items(totals.add)}` : totals.fill ? `Fill in ${items(totals.fill)}` : 'Add the rooms'}</Button>}

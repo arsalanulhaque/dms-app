@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Alert, Box, Button, Chip, CircularProgress, MenuItem, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography } from '@mui/material';
 import { Security } from '@mui/icons-material';
 import Header from '../Components/Header';
+import BackButton from '../Components/BackButton';
 import Sidebar from '../Components/Sidebar';
 import { AuthenticatorSetup, BackupCodes } from '../Components/Authenticator';
 import { FormDialog, Panel } from '../AssetManagement/shared';
@@ -164,7 +165,7 @@ export default function SignInSecurity() {
       <Header />
       <Sidebar />
       <main id="main" className="main">
-        <Box className="pagetitle" sx={{ '@media (max-width: 768px)': { pl: 4 } }}>{/* room for the menu button on phones */}<h1>Sign-in security</h1></Box>
+        <Box className="pagetitle d-flex align-items-center" sx={{ '@media (max-width: 768px)': { pl: 4 } }}>{/* room for the menu button on phones */}<BackButton /><h1>Sign-in security</h1></Box>
         <Box sx={{ maxWidth: 900 }}>
           {error && <Alert severity="error">{error}</Alert>}
           {!mine && !error && <Box sx={{ textAlign: 'center', py: 6 }}><CircularProgress aria-label="Loading" /></Box>}

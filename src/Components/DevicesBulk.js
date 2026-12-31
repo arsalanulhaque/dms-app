@@ -1,6 +1,7 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useState, useCallback } from 'react';
 import Header from './Header';
+import BackButton from './BackButton';
 import Sidebar from './Sidebar';
 import Alert from 'react-bootstrap/Alert';
 import useSession from '../Context/SessionContext'
@@ -93,7 +94,8 @@ function DevicesBulk() {
                         <div className="card-header">
                             <div className='row mb-2 ' >
                                 <div className='col d-flex align-items-start' >
-                                    <div className="pagetitle m-0 mt-1">
+                                    <div className="pagetitle d-flex align-items-center m-0 mt-1">
+                                        <BackButton />
                                         <h1>Devices - Bulk Upload</h1>
                                     </div>
                                 </div>

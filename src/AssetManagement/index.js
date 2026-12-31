@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-r
 import { Alert, Box, Button, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, Snackbar, TextField, Typography } from '@mui/material';
 import { Add, ImageOutlined, School, Undo } from '@mui/icons-material';
 import Header from '../Components/Header';
+import BackButton from '../Components/BackButton';
 import Sidebar from '../Components/Sidebar';
 import { BASE, FormDialog, ModuleContext, Panel, Pick, Waiting, call, showTime } from './shared';
 import Overview from './Overview';
@@ -209,9 +210,12 @@ export default function AssetManagement() {
             <Sidebar items={!me || me.can.create ? MENU : MENU.filter((item) => item.MenuName !== 'Import')} />
             <main id="main" className="main">
                 <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, '@media (max-width: 768px)': { pl: 4 } }}>{/* room for the menu button on phones */}
-                    <div className="pagetitle">
-                        <h1>Asset Inventory and Auditing</h1>
-                        {shared?.schoolName && !me.isSuperAdmin && <Typography color="text.secondary">{shared.schoolName}</Typography>}
+                    <div className="pagetitle d-flex align-items-center">
+                        <BackButton />
+                        <div>
+                            <h1>Asset Inventory and Auditing</h1>
+                            {shared?.schoolName && !me.isSuperAdmin && <Typography color="text.secondary">{shared.schoolName}</Typography>}
+                        </div>
                     </div>
                     {me && schoolID && (
                         <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 1 }}>

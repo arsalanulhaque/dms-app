@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import Header from "./Header";
+import BackButton from './BackButton';
 import Sidebar from "./Sidebar";
 import useSession from "../Context/SessionContext";
 import FetchData from "../Hooks/FetchData";
@@ -140,12 +141,15 @@ function ReminderSettings() {
               <Card>
                 <Card.Header className="card-header bg-white">
                   <div className="row align-items-center">
-                    <div className="col">
+                    <div className="col d-flex align-items-center">
+                      <BackButton />
+                      <div>
                       <h4 className="card-title mb-0" style={{ color: "#012970" }}>
                         Reminder Settings
                       </h4>
                       <div className="small text-muted">
                         Configure when and how often reminders are sent
+                      </div>
                       </div>
                     </div>
                   </div>
