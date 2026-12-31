@@ -129,9 +129,10 @@ export const RoomPicker = ({ value, onChange, label = 'Room', exclude, only, ...
 };
 // Several rooms, or all of them (an empty list)
 const ALL_ROOMS = { RoomID: 0, Label: 'All rooms' };
-export const RoomsPicker = ({ value, onChange, helperText, building }) => {
+const CONTAINERS = ['Missing', ...OUT].map((name) => ({ RoomID: name, Label: name }));
+export const RoomsPicker = ({ value, onChange, helperText, building, containers }) => {
     const { places } = useModule();
-    const rooms = places.rooms.filter((r) => !r.ParentRoomID && (!building || r.BuildingID === Number(building)));
+    const rooms = [...places.rooms.filter((r) => !r.ParentRoomID && (!building || r.BuildingID === Number(building))), ...(containers ? CONTAINERS : [])];
     const chosen = rooms.filter((r) => value.includes(r.RoomID));
     return (
         <Autocomplete

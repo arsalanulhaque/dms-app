@@ -43,17 +43,17 @@ export default function Reports() {
         <>
             <Panel title="What should the report cover?">
                 <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr', lg: 'repeat(3, 1fr)' } }}>
-                    <Pick label="Report" value={filters.audit} onChange={(value) => setFilters({ ...filters, audit: value, result: '', status: '', never: '', due: '' })} all="Asset register (today)"
+                    <Pick label="Report" value={filters.audit} onChange={(value) => setFilters({ ...filters, audit: value, rooms: filters.rooms.filter(Number), result: '', status: '', never: '', due: '' })} all="Asset register (today)"
                         options={audits.map((a) => [String(a.AuditID), `${a.AuditName} (${a.AuditYear}${a.Status === 'Completed' ? '' : ', in progress'})`])} InputLabelProps={{ shrink: true }} SelectProps={{ displayEmpty: true }} />
                     <Pick label="Building" value={filters.building} onChange={(value) => setFilters({ ...filters, building: value, rooms: [] })} all="All buildings" options={places.buildings.map((b) => [String(b.BuildingID), b.BuildingName])} />
                     <Pick label="Department" value={filters.department} onChange={set('department')} all="All" options={departments} />
                     <Pick label="Category" value={filters.category} onChange={set('category')} all="All" options={places.categories.map((c) => [String(c.CategoryID), c.CategoryName])} />
                     {audit
                         ? <Pick label="Audit result" value={filters.result} onChange={set('result')} all="All" options={Object.entries(RESULT_LABELS)} />
-                        : <Pick label="Status" value={filters.never ? 'never' : filters.due ? 'due' : filters.status} all="All in use" options={[...STATUSES, ...OUT, ['never', 'Never audited'], ['due', 'Audit due in 30 days']]}
+                        : <Pick label="Status" value={filters.never ? 'never' : filters.due ? 'due' : filters.status} all="All" options={[['in use', 'In use only'], ...STATUSES, ...OUT, ['never', 'Never audited'], ['due', 'Audit due in 30 days']]}
                             onChange={(value) => setFilters({ ...filters, never: value === 'never' ? '1' : '', due: value === 'due' ? '1' : '', status: ['never', 'due'].includes(value) ? '' : value })} />}
                     <Box sx={{ gridColumn: '1 / -1' }}>
-                        <RoomsPicker value={filters.rooms} building={filters.building} onChange={(rooms) => setFilters({ ...filters, rooms })} helperText="All rooms are included. Choose one or more rooms to narrow the report." />
+                        <RoomsPicker value={filters.rooms} building={filters.building} containers={!audit} onChange={(rooms) => setFilters({ ...filters, rooms })} helperText="All rooms are included. Choose one or more rooms to narrow the report." />
                     </Box>
                 </Box>
             </Panel>
@@ -77,7 +77,7 @@ export default function Reports() {
                     ))}
                 </Box>
                 <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={ownPages} onChange={(e) => setOwnPages(e.target.checked)} />} label="PDF: start each room on a new page" />
-                <Typography variant="body2" color="text.secondary">Items are grouped by room. In the PDF every room has its own coloured heading. In Excel every room also has its own sheet, with links from the summary.</Typography>
+                <Typography variant="body2" color="text.secondary">Items are grouped by room{audit ? '' : ', with Missing, Disposed and Deleted at the end'}. In the PDF every room has its own coloured heading. In Excel every room also has its own sheet, with links from the summary.</Typography>
             </Panel>
         </>
     );
