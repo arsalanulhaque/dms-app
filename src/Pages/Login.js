@@ -1,6 +1,8 @@
 import FetchData from "../Hooks/FetchData";
 import React, { useEffect, useRef, useState } from "react";
 import useSession from "../Context/SessionContext";
+import { makeSession } from "../Context/session";
+import { NOTICE } from "../Hooks/request";
 import { useNavigate } from "react-router-dom";
 import Alert from "react-bootstrap/Alert";
 import { Link } from "react-router-dom";
@@ -9,11 +11,13 @@ import iconLogin from "../assets/img/login_icon.png";
 function Login() {
   const navigate = useNavigate();
   const [, setSession] = useSession();
-  const [alertType, setAlertType] = useState("");
-  const [message, setMessage] = useState("");
+  const [notice] = useState(() => sessionStorage.getItem(NOTICE) || "");
+  const [alertType, setAlertType] = useState(notice ? "danger" : "");
+  const [message, setMessage] = useState(notice);
   const inputRef = useRef(null);
 
   useEffect(() => {
+    sessionStorage.removeItem(NOTICE);
     let intervalID = setInterval(() => {
       inputRef.current.focus();
     }, 1000);
@@ -45,21 +49,7 @@ function Login() {
             setMessage(result?.message);
             inputRef.current.value = "";
           } else if (result?.data) {
-            let session = {
-              message: result?.data?.message,
-              data: result?.data?.data,
-              error: result?.data?.error,
-              isAdmin: result?.data?.data[0]?.IsAdmin === 1 ? true : false,
-              isAppDeveloper:
-                result?.data?.data[0]?.PreviligeName === "AppDeveloper"
-                  ? true
-                  : false,
-              schoolID: result?.data?.data[0]?.SchoolID,
-              userID: result?.data?.data[0]?.UserID,
-              emailID: result?.data?.data[0]?.EmailID,
-              previligeID: result?.data?.data[0]?.PreviligeID,
-              supervisorEmailID: result?.data?.data[0]?.SupervisorEmailID,
-            };
+            let session = makeSession(result.data);
             setSession(session);
             session?.isAdmin === true
               ? navigate("/dashboard")

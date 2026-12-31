@@ -26,6 +26,7 @@ export default function Modules() {
         <>
             <Header />
             <main style={{ maxWidth: 900, margin: '0 auto', padding: '120px 20px 40px' }}>
+                {session.logo && <img src={session.logo} alt={session.schoolName || ''} style={{ backgroundColor: '#fff', padding: 12, borderRadius: 8, boxShadow: '0 0 12px rgba(1, 41, 112, 0.08)', display: 'block', maxHeight: 130, maxWidth: '70%', objectFit: 'contain', margin: '0 auto 24px' }} />}
                 <Typography component="h1" sx={{ fontSize: '1.8rem', fontWeight: 600, color: '#012970', textAlign: 'center', mb: 4 }}>
                     Welcome, {session.data[0]?.Username}. Where would you like to go?
                 </Typography>

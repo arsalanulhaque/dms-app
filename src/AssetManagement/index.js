@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
-import { Alert, Box, Button, CardActionArea, Snackbar, TextField, Typography } from '@mui/material';
-import { Add, School, Undo } from '@mui/icons-material';
+import { Alert, Box, Button, CardActionArea, Dialog, DialogActions, DialogContent, DialogTitle, Snackbar, TextField, Typography } from '@mui/material';
+import { Add, ImageOutlined, School, Undo } from '@mui/icons-material';
 import Header from '../Components/Header';
 import Sidebar from '../Components/Sidebar';
 import { BASE, FormDialog, ModuleContext, Panel, Pick, Waiting, call, showTime } from './shared';
@@ -10,28 +10,48 @@ import { BuildingPage, Container, RoomPage } from './Rooms';
 import { AssetPage, Register } from './Assets';
 import { AuditPage, Audits } from './Audits';
 import Reports from './Reports';
+import Import from './Import';
+import SchoolLogo, { saveLogo } from '../Components/SchoolLogo';
+import request from '../Hooks/request';
+import { readSession } from '../Context/session';
 
-const MENU = [['', 'Home', 'home'], ['/rooms', 'Buildings and Rooms', 'school'], ['/assets', 'Assets', 'assets'], ['/audits', 'Audits', 'audit'], ['/reports', 'Reports', 'WeeklyReport']]
+const MENU = [['', 'Home', 'home'], ['/rooms', 'Buildings and Rooms', 'school'], ['/assets', 'Assets', 'assets'], ['/audits', 'Audits', 'audit'], ['/reports', 'Reports', 'WeeklyReport'], ['/import', 'Import', 'upload']]
     .map(([path, MenuName, Icon]) => ({ Link: BASE + path, MenuName, Icon })).concat({ Link: '/modules', MenuName: 'Switch module', Icon: 'switch' });
+// The school a super admin had open last: in this tab, or else the last time they were here
 const SCHOOL_KEY = 'assetManagementSchool';
+const lastKey = () => `${SCHOOL_KEY}-${readSession()?.userID}`;
+const lastSchool = () => Number(sessionStorage.getItem(SCHOOL_KEY) || localStorage.getItem(lastKey()));
+// Which menu item a page belongs to: a room is part of Buildings and Rooms
+const menuOf = (pathname) => MENU.find(({ Link: link }) => link !== BASE && `${pathname}/`.startsWith(`${link}/`)) || MENU[0];
 
 // For super admins: the same schools as on the DMS Schools page
 const SchoolForm = ({ open, onClose, onSaved }) => {
     const [form, setForm] = useState({});
-    useEffect(() => { if (open) setForm({}); }, [open]);
+    const [logo, setLogo] = useState(null);
+    useEffect(() => { if (open) { setForm({}); setLogo(null); } }, [open]);
+    const save = async () => {
+        const { id } = await call('post', 'schools', null, form);
+        let problem;
+        if (logo) await saveLogo(id, logo).catch((err) => { problem = err.message; });
+        return onSaved(id, form.SchoolName, problem);
+    };
     const field = (name, label, extra) => <TextField size="small" required label={label} value={form[name] || ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} {...extra} />;
     return (
-        <FormDialog open={open} title="Add school" onClose={onClose} onSave={async () => onSaved((await call('post', 'schools', null, form)).id, form.SchoolName)} saveLabel="Add school">
+        <FormDialog open={open} title="Add school" onClose={onClose} onSave={save} saveLabel="Add school">
             {field('SchoolName', 'School name', { autoFocus: true })}
             {field('EmailID', 'Email', { type: 'email' })}
             {field('Address', 'Address')}
+            <Box>
+                <Typography sx={{ mb: 1 }}>School logo (optional)</Typography>
+                <SchoolLogo onChange={setLogo} />
+            </Box>
             <Typography variant="body2" color="text.secondary">The school is added to DMS too. You can set up its rooms and assets straight away. Before its own staff can sign in, add their roles and users in DMS.</Typography>
         </FormDialog>
     );
 };
 
-const SchoolList = ({ schools, onPick, onAdd }) => (
-    <Panel title="Choose a school" action={<Button variant="contained" startIcon={<Add />} onClick={onAdd}>Add school</Button>}>
+const SchoolList = ({ schools, page, onPick, onAdd }) => (
+    <Panel title={page === 'Home' ? 'Choose a school' : `Choose a school to open ${page}`} action={<Button variant="contained" startIcon={<Add />} onClick={onAdd}>Add school</Button>}>
         <Box sx={{ display: 'grid', gap: 1.5, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' } }}>
             {schools.map((s) => (
                 <CardActionArea key={s.SchoolID} onClick={() => onPick(s.SchoolID)} sx={{ display: 'flex', justifyContent: 'flex-start', gap: 2, p: 2, border: '1px solid #e3e8f2', borderRadius: 2 }}>
@@ -42,6 +62,33 @@ const SchoolList = ({ schools, onPick, onAdd }) => (
         </Box>
     </Panel>
 );
+
+// The logo of the school that is open, next to the title. Someone's own school has it in the
+// header already, so then this is only the button to change it. Changing it is on the Home page.
+const TitleLogo = ({ schoolID, schoolName, canChange, inHeader }) => {
+    const [logo, setLogo] = useState(null);
+    const [open, setOpen] = useState(false);
+    useEffect(() => {
+        let current = true;
+        setLogo(null);
+        request('get', `school/${schoolID}/logo`).then(({ data }) => current && setLogo(data)).catch(() => {});
+        return () => { current = false; };
+    }, [schoolID]);
+    const picture = logo && <img src={logo} alt={`Logo of ${schoolName}`} style={{ maxHeight: 56, maxWidth: 170, objectFit: 'contain', display: 'block' }} />;
+    if (!canChange) return inHeader ? null : picture;
+    return (
+        <>
+            {logo && !inHeader
+                ? <Button onClick={() => setOpen(true)} title="Change the school logo" sx={{ p: 0.75, bgcolor: '#fff', border: '1px solid #e3e8f2' }}>{picture}</Button>
+                : <Button variant="outlined" startIcon={<ImageOutlined />} onClick={() => setOpen(true)} sx={{ bgcolor: '#fff', height: 40, whiteSpace: 'nowrap' }}>{logo ? 'School logo' : 'Add school logo'}</Button>}
+            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="sm" fullWidth>
+                <DialogTitle>Logo of {schoolName}</DialogTitle>
+                <DialogContent><SchoolLogo schoolID={schoolID} onChange={setLogo} /></DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}><Button variant="contained" onClick={() => setOpen(false)}>Done</Button></DialogActions>
+            </Dialog>
+        </>
+    );
+};
 
 // Steps back through your own actions of the last 24 hours, newest first
 const UndoButton = ({ api, version, onUndone }) => {
@@ -83,15 +130,17 @@ export default function AssetManagement() {
 
     useEffect(() => {
         call('get', 'me').then((result) => {
-            const last = Number(sessionStorage.getItem(SCHOOL_KEY));
+            const last = lastSchool();
             setMe(result);
-            if (!result.isSuperAdmin) setSchoolID(result.schoolID);
-            else if (result.schools.some((s) => s.SchoolID === last)) setSchoolID(last);
+            // A school is always open, so every menu item goes to its page straight away. The first
+            // time that is the first school in the list, not the super admin's own.
+            const open = result.schools.find((s) => s.SchoolID === last) || result.schools.find((s) => s.SchoolID !== result.schoolID) || result.schools[0];
+            setSchoolID(result.isSuperAdmin ? open?.SchoolID || null : result.schoolID);
         }).catch(setProblem);
     }, []);
 
-    const api = useCallback(async (method, path, body, params, responseType) => {
-        const result = await call(method, path, schoolID, body, params, responseType);
+    const api = useCallback(async (method, path, body, params, responseType, headers) => {
+        const result = await call(method, path, schoolID, body, params, responseType, headers);
         if (method !== 'get') setWrites((n) => n + 1);
         return result;
     }, [schoolID]);
@@ -103,14 +152,15 @@ export default function AssetManagement() {
 
     const pickSchool = (id) => {
         sessionStorage.setItem(SCHOOL_KEY, id);
+        localStorage.setItem(lastKey(), id);
         setSchoolID(Number(id));
-        navigate(BASE);
+        navigate(menuOf(pathname).Link); // the same menu item, for this school
     };
-    const schoolAdded = async (id, name) => {
+    const schoolAdded = async (id, name, problem) => {
         setMe(await call('get', 'me'));
         setAddingSchool(false);
         pickSchool(id);
-        setNote({ text: `${name} added.`, type: 'success' });
+        setNote(problem ? { text: `${name} added, but its logo was not saved: ${problem}`, type: 'warning' } : { text: `${name} added.`, type: 'success' });
     };
     const notify = useCallback((text, type = 'success') => setNote({ text, type }), []);
     const shared = useMemo(() => me && ({
@@ -128,7 +178,7 @@ export default function AssetManagement() {
         );
     } else if (problem) content = <Alert severity="error">{problem.message}</Alert>;
     else if (!me) content = <Waiting />;
-    else if (!schoolID) content = <SchoolList schools={me.schools} onPick={pickSchool} onAdd={() => setAddingSchool(true)} />;
+    else if (!schoolID) content = <SchoolList schools={me.schools} page={menuOf(pathname).MenuName} onPick={pickSchool} onAdd={() => setAddingSchool(true)} />;
     else if (!places) content = <Waiting />;
     else {
         content = (
@@ -146,6 +196,7 @@ export default function AssetManagement() {
                     <Route path="audits" element={<Audits />} />
                     <Route path="audits/:id" element={<AuditPage />} />
                     <Route path="reports" element={<Reports />} />
+                    <Route path="import" element={<Import />} />
                     <Route path="*" element={<Navigate to={BASE} replace />} />
                 </Routes>
             </ModuleContext.Provider>
@@ -155,7 +206,7 @@ export default function AssetManagement() {
     return (
         <>
             <Header />
-            <Sidebar items={MENU} />
+            <Sidebar items={!me || me.can.create ? MENU : MENU.filter((item) => item.MenuName !== 'Import')} />
             <main id="main" className="main">
                 <Box sx={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2, '@media (max-width: 768px)': { pl: 4 } }}>{/* room for the menu button on phones */}
                     <div className="pagetitle">
@@ -163,7 +214,8 @@ export default function AssetManagement() {
                         {shared?.schoolName && !me.isSuperAdmin && <Typography color="text.secondary">{shared.schoolName}</Typography>}
                     </div>
                     {me && schoolID && (
-                        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', mb: 1 }}>
+                        <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center', mb: 1 }}>
+                            <TitleLogo schoolID={schoolID} schoolName={shared.schoolName} canChange={me.can.update && pathname.replace(/\/$/, '') === BASE} inHeader={!me.isSuperAdmin} />
                             {me.isSuperAdmin && <Pick label="School" value={schoolID} onChange={pickSchool} options={me.schools.map((s) => [s.SchoolID, s.SchoolName])} sx={{ width: 280, bgcolor: '#fff' }} />}
                             {me.isSuperAdmin && <Button variant="outlined" startIcon={<Add />} onClick={() => setAddingSchool(true)} sx={{ bgcolor: '#fff', height: 40, whiteSpace: 'nowrap' }}>Add school</Button>}
                             {(me.can.create || me.can.update || me.can.remove) && <UndoButton api={api} version={writes} onUndone={undone} />}

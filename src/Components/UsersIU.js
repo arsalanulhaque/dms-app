@@ -24,7 +24,7 @@ function UsersIU(props) {
         FirstName: Yup.string().required('First Name is required'),
         LastName: Yup.string().required('Last Name is required'),
         Username: Yup.string().required('User name is required').matches(new RegExp('^\'?\\p{L}+(?:[0-9])*[\' ]?$', 'gmu'), 'Special charactes are not allowed!'),
-        Password: Yup.string().required('Password is required'),
+        Password: props?.editRow?.UserID > 0 ? Yup.string() : Yup.string().required('Password is required'),
         EmailID: Yup.string().required('Email is required').email("Email is invalid"),
         SchoolID: Yup.number().min(1, 'School is required'),
         PreviligeID: Yup.number().min(1, 'Previlige is required'),
@@ -43,7 +43,7 @@ function UsersIU(props) {
             PreviligeID: props?.editRow?.FKPreviligeID || -1,
             EmailID: props?.editRow?.EmailID || '',
             Username: props?.editRow?.Username || '',
-            Password: props?.editRow?.Password || '',
+            Password: '',
             FirstName: props?.editRow?.FirstName || '',
             LastName: props?.editRow?.LastName || '',
             NfcID: props?.editRow?.NfcID || '',
@@ -247,6 +247,7 @@ function UsersIU(props) {
                                     className="form-control"
                                     onChange={formik.handleChange}
                                     value={formik.values.Password}
+                                    placeholder={props?.editRow?.UserID > 0 ? 'Leave empty to keep the current password' : ''}
                                     autoComplete="new-password" />
                                 {formik.submitCount > 0 && formik.errors.Password && (
                                     <div className="text-danger">

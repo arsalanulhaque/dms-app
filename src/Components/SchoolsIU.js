@@ -9,11 +9,14 @@ import { useFormik } from "formik";
 import * as Yup from 'yup';
 import FetchData from '../Hooks/FetchData'
 import Alert from 'react-bootstrap/Alert';
+import SchoolLogo, { saveLogo } from './SchoolLogo';
 
 function SchoolsIU(props) {
     const [isVisible, setVisible] = useState(false)
     const [message, setMessage] = useState('')
     const [alertType, setAlertType] = useState('')
+    const [logo, setLogo] = useState(null) // for a new school, saved right after the school itself
+    const [logoReset, setLogoReset] = useState(0)
 
     const validationSchema = Yup.object().shape({
         SchoolName: Yup.string().required('School name is required'),
@@ -45,8 +48,16 @@ function SchoolsIU(props) {
             }
 
 
-            FetchData(endpoint, httpMethod, body, (result) => {
+            FetchData(endpoint, httpMethod, body, async (result) => {
                 if (!result.data.error) {
+                    if (httpMethod === 'post' && logo) {
+                        try {
+                            await saveLogo(result.data.data.insertId, logo)
+                        } catch (err) {
+                            hideModal('warning', `School added, but its logo was not saved: ${err.message} You can add the logo with Edit.`)
+                            return
+                        }
+                    }
                     hideModal(result?.data?.error === true ? 'danger' : 'success', result?.data?.message)
                 }
                 else {
@@ -65,6 +76,7 @@ function SchoolsIU(props) {
 
     const hideModal = (alertType, msg) => {
         formik.resetForm()
+        setLogo(null)
         setMessage('')
         setVisible(false)
         props.handleModalClosed(msg, alertType, true);
@@ -138,10 +150,17 @@ function SchoolsIU(props) {
                                     </div>
                                 )}
                             </div>
+
+                            <div className="form-group mt-2">
+                                <label>School Logo{props?.editRow?.SchoolID > 0 ? '' : ' (optional)'}</label>
+                                {props?.editRow?.SchoolID > 0
+                                    ? <SchoolLogo schoolID={props.editRow.SchoolID} />
+                                    : <SchoolLogo key={logoReset} onChange={setLogo} />}
+                            </div>
                         </div>
                     </ModalBody>
                     <ModalFooter>
-                        <button type="reset" className="btn btn-warning" onClick={formik.handleReset}>Reset</button>
+                        <button type="reset" className="btn btn-warning" onClick={(e) => { formik.handleReset(e); setLogo(null); setLogoReset((n) => n + 1); }}>Reset</button>
                         <button type="button" className="btn btn-secondary" onClick={() => hideModal('info', 'Action cancelled by user!')}>Cancel</button>
                         <button type="submit" className="btn btn-primary">Save</button>
                     </ModalFooter>

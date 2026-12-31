@@ -30,7 +30,10 @@ export default function Overview() {
                     {places.rooms.length ? 'Your rooms are ready. Next, add the equipment.' : 'First add the rooms where equipment is kept, then add the equipment.'}
                 </Typography>
                 {can.create && (
-                    <Button variant="contained" component={RouterLink} to={`${BASE}/${places.rooms.length ? 'assets' : 'rooms'}`}>{places.rooms.length ? 'Add assets' : 'Add rooms'}</Button>
+                    <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap' }}>
+                        <Button variant="contained" component={RouterLink} to={`${BASE}/${places.rooms.length ? 'assets' : 'rooms'}`}>{places.rooms.length ? 'Add assets' : 'Add rooms'}</Button>
+                        <Button variant="outlined" component={RouterLink} to={`${BASE}/import`}>Import from Excel</Button>
+                    </Box>
                 )}
             </Panel>
         );

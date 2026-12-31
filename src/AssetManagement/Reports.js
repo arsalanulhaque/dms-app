@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Alert, Box, Button, Typography } from '@mui/material';
+import { Alert, Box, Button, Checkbox, FormControlLabel, Typography } from '@mui/material';
 import { Download } from '@mui/icons-material';
 import { OUT, Panel, Pick, RESULT_LABELS, RoomsPicker, STATUSES, Waiting, items, useLoad, useModule } from './shared';
 
@@ -12,6 +12,7 @@ export default function Reports() {
     const [preview, setPreview] = useState(null);
     const [problem, setProblem] = useState('');
     const [busy, setBusy] = useState('');
+    const [ownPages, setOwnPages] = useState(false);
 
     useEffect(() => {
         let current = true;
@@ -29,7 +30,7 @@ export default function Reports() {
     const download = async (format) => {
         setBusy(format);
         try {
-            const file = await api('get', 'report', undefined, { ...filters, rooms: filters.rooms.join(','), format }, 'blob');
+            const file = await api('get', 'report', undefined, { ...filters, rooms: filters.rooms.join(','), format, pages: ownPages ? '1' : '' }, 'blob');
             const link = document.createElement('a');
             link.href = URL.createObjectURL(file);
             link.download = `${schoolName} - ${audit ? audit.AuditName : 'Asset register'}.${format}`.replace(/[\\/:*?"<>|]/g, '-');
@@ -75,6 +76,8 @@ export default function Reports() {
                         </Button>
                     ))}
                 </Box>
+                <FormControlLabel sx={{ mt: 1 }} control={<Checkbox checked={ownPages} onChange={(e) => setOwnPages(e.target.checked)} />} label="PDF: start each room on a new page" />
+                <Typography variant="body2" color="text.secondary">Items are grouped by room. In the PDF every room has its own coloured heading. In Excel every room also has its own sheet, with links from the summary.</Typography>
             </Panel>
         </>
     );

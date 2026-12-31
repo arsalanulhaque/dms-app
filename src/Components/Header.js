@@ -1,13 +1,47 @@
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import useSession from '../Context/SessionContext';
 import React, { useState, useEffect } from "react";
+import { ArrowBack } from '@mui/icons-material';
 import iconProfile from '../assets/img/profile.png';
+import { readSession } from '../Context/session';
+import { hasAssetManagement } from '../AssetManagement/Modules';
+
+// Where this sign-in began in the browser's history, so that Back never leads to the login page
+const historyIndex = () => window.history.state?.idx ?? 0;
+const firstIndex = (token) => {
+    const index = historyIndex();
+    let first = null;
+    try { first = JSON.parse(sessionStorage.getItem('firstPage')); } catch (err) { /* start again */ }
+    if (first?.token === token && first.index <= index) return first.index;
+    sessionStorage.setItem('firstPage', JSON.stringify({ token, index }));
+    return index;
+};
+
+const BackButton = ({ session, small }) => {
+    const navigate = useNavigate();
+    const { pathname } = useLocation();
+    const start = hasAssetManagement(session) ? '/modules' : session.isAdmin ? '/dashboard' : '/search';
+    const canGoBack = historyIndex() > firstIndex(String(session.token || session.userID).slice(-20));
+    return (
+        <button type="button" className="btn btn-outline-primary btn-sm d-flex align-items-center me-3" aria-label="Back" title="Back to the page before"
+            disabled={!canGoBack && pathname === start} onClick={() => (canGoBack ? navigate(-1) : navigate(start, { replace: true }))}>
+            <ArrowBack sx={{ fontSize: 18 }} />{!small && <span className="ms-1">Back</span>}
+        </button>
+    );
+};
 
 function Header() {
     const [getSession, , killSession] = useSession();
     const [isMobileView, setIsMobileView] = useState(window.innerWidth <= 768);
 
-    const user = getSession()?.data?.[0] || {};
+    const session = getSession() || {};
+    const user = session.data?.[0] || {};
+    const [logo, setLogo] = useState(session.logo);
+    useEffect(() => {
+        const update = () => setLogo(readSession()?.logo);
+        window.addEventListener('schoolLogo', update);
+        return () => window.removeEventListener('schoolLogo', update);
+    }, []);
     const username = user.Username || "User";
     const privilege = user.PreviligeName || "User";
 
@@ -52,8 +86,10 @@ function Header() {
                             <i className="bi bi-list"></i>
                         </button>
                     )}
+                    <BackButton session={session} small={isMobileView} />
                     <div className="logo d-flex align-items-center">
-                        <span className="fw-bold" style={{ fontSize: isMobileView ? '1rem' : '1.25rem' }}>
+                        {logo && <img src={logo} alt={session.schoolName || 'School logo'} style={{ height: 'auto', width: 'auto', maxHeight: isMobileView ? 34 : 44, maxWidth: isMobileView ? 110 : 170, objectFit: 'contain', marginRight: 14 }} />}
+                        <span className="fw-bold" style={{ fontSize: isMobileView ? '1rem' : '1.25rem', whiteSpace: 'nowrap' }}>
                             {isMobileView ? 'AMS' : 'Asset Management System'}
                         </span>
                     </div>
@@ -109,6 +145,15 @@ function Header() {
                                             >
                                                 <i className="bi bi-house me-2"></i>
                                                 <span>Dashboard</span>
+                                            </Link>
+                                            <hr className="dropdown-divider" />
+                                        </>
+                                    )}
+                                    {session.assetToken && (
+                                        <>
+                                            <Link to="/sign-in-security" className="dropdown-item d-flex align-items-center" style={{ padding: '10px 20px', transition: 'all 0.2s' }}>
+                                                <i className="bi bi-shield-lock me-2"></i>
+                                                <span>Sign-in security</span>
                                             </Link>
                                             <hr className="dropdown-divider" />
                                         </>

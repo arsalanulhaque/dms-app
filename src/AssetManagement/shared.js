@@ -23,19 +23,19 @@ export const ROOM_TYPES = ['Classroom', 'Office', 'ICT suite', 'Staff room', 'Re
 // ---------- server ----------
 const token = () => JSON.parse(localStorage.getItem('session') || '{}')?.assetToken;
 
-export const call = async (method, path, schoolID, body, params, responseType) => {
+export const call = async (method, path, schoolID, body, params, responseType, headers) => {
     try {
         const response = await axios({
             method, data: body, responseType,
             url: `${process.env.REACT_APP_API_URL}${BASE}/${path}`,
             params: { ...params, school: schoolID || undefined },
-            headers: { Authorization: `Bearer ${token() || ''}`, 'Cache-Control': 'no-cache' },
+            headers: { Authorization: `Bearer ${token() || ''}`, 'Cache-Control': 'no-cache', ...headers },
         });
         return responseType ? response.data : response.data.data;
     } catch (err) {
         let data = err.response?.data;
         if (data instanceof Blob) data = await data.text().then(JSON.parse).catch(() => null);
-        const failure = new Error(data?.message || 'The server could not be reached. Please try again.');
+        const failure = new Error(data?.message || (err.response?.status === 413 && 'That file is too large to send. Split it into parts and try again.') || 'The server could not be reached. Please try again.');
         failure.status = err.response?.status;
         throw failure;
     }

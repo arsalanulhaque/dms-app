@@ -2,8 +2,11 @@ import { useFormik } from "formik";
 import { Link } from "react-router-dom";
 import * as Yup from "yup";
 import FetchData from "../Hooks/FetchData";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import useSession from "../Context/SessionContext";
+import { makeSession } from "../Context/session";
+import request, { NOTICE } from "../Hooks/request";
+import { AuthenticatorSetup, BackupCodes, CodeForm } from "../Components/Authenticator";
 import { useNavigate } from "react-router-dom";
 import Alert from "react-bootstrap/Alert";
 import iconLogin from "../assets/img/login_icon.png";
@@ -12,8 +15,45 @@ import { hasAssetManagement } from "../AssetManagement/Modules";
 function AdminLogin() {
   const [, setSession] = useSession();
   const navigate = useNavigate();
-  const [alertType, setAlertType] = useState("");
-  const [message, setMessage] = useState("");
+  const [notice] = useState(() => sessionStorage.getItem(NOTICE) || "");
+  const [alertType, setAlertType] = useState(notice ? "danger" : "");
+  const [message, setMessage] = useState(notice);
+  const [step, setStep] = useState(null); // after the password: { ticket, setup, answer }
+  const [backup, setBackup] = useState(false);
+  useEffect(() => sessionStorage.removeItem(NOTICE), []);
+
+  const enter = (answer) => {
+    const session = makeSession(answer);
+    setSession(session);
+    hasAssetManagement(session)
+      ? navigate("/modules") // choose between the two modules
+      : session?.isAdmin === true
+      ? navigate("/dashboard")
+      : navigate("/search");
+  };
+  const startAgain = (text) => {
+    setStep(null);
+    setBackup(false);
+    setAlertType(text ? "danger" : "");
+    setMessage(text || "");
+  };
+  const secondStep = async ({ step: kind, ticket }) => {
+    setAlertType("");
+    try {
+      setStep({ ticket, setup: kind === "setup" ? (await request("post", "login/setup", { ticket })).data : null });
+    } catch (err) {
+      startAgain(err.message);
+    }
+  };
+  const checkCode = async (code) => {
+    try {
+      const answer = await request("post", "login/code", { ticket: step.ticket, code });
+      answer.backupCodes ? setStep({ ...step, answer }) : enter(answer);
+    } catch (err) {
+      if (err.status !== 401) throw err;
+      startAgain(err.message);
+    }
+  };
 
   const validationSchema = Yup.object().shape({
     Email: Yup.string().email().required("Email is required"),
@@ -41,7 +81,9 @@ function AdminLogin() {
 
       FetchData(endpoint, httpMethod, body, (result) => {
         try {
-          if (result?.data?.error) {
+          if (result?.data?.step) {
+            secondStep(result.data);
+          } else if (result?.data?.error) {
             setTimeout(() => {
               setAlertType("danger");
               setMessage(result?.data?.message);
@@ -50,28 +92,7 @@ function AdminLogin() {
             setAlertType("danger");
             setMessage(result?.message);
           } else if (result?.data) {
-            let session = {
-              message: result?.data?.message,
-              data: result?.data?.data,
-              error: result?.data?.error,
-              isAdmin: result?.data?.data[0]?.IsAdmin === 1 ? true : false,
-              isAppDeveloper:
-                result?.data?.data[0]?.PreviligeName === "AppDeveloper"
-                  ? true
-                  : false,
-              schoolID: result?.data?.data[0]?.SchoolID,
-              userID: result?.data?.data[0]?.UserID,
-              emailID: result?.data?.data[0]?.EmailID,
-              previligeID: result?.data?.data[0]?.PreviligeID,
-              supervisorEmailID: result?.data?.data[0]?.SupervisorEmailID,
-              assetToken: result?.data?.assetToken, // for the Asset Management pages
-            };
-            setSession(session);
-            hasAssetManagement(session)
-              ? navigate("/modules") // choose between the two modules
-              : session?.isAdmin === true
-              ? navigate("/dashboard")
-              : navigate("/search");
+            enter(result.data);
           } else {
             setAlertType("danger");
             setMessage("Something went wrong. Contact App Developer!");
@@ -89,7 +110,7 @@ function AdminLogin() {
       <section className="section register min-vh-100 d-flex flex-column align-items-center justify-content-center py-4">
         <div className="container">
           <div className="row justify-content-center">
-            <div className="col-lg-4 col-md-6 d-flex flex-column align-items-center justify-content-center">
+            <div className={`${step ? "col-lg-5 col-md-8" : "col-lg-4 col-md-6"} d-flex flex-column align-items-center justify-content-center`}>
               <div className="card mb-3">
                 <div className="card-header bg-light d-flex flex-row align-items-center">
                   <img src={iconLogin} alt="Admin login icon" className="icon-48" />
@@ -97,9 +118,27 @@ function AdminLogin() {
                 </div>
                 <div className="card-body">
                   <div className="card-title px-4 ">
-                    <h5 className="text-center"> Login </h5>
+                    <h5 className="text-center">{!step ? "Login" : step.answer || step.setup ? "Set up your authenticator app" : "Enter your code"}</h5>
                   </div>
-                  <form className="row g-3 " onSubmit={formik.handleSubmit}>
+                  {step?.answer && <BackupCodes codes={step.answer.backupCodes} button="Saved, continue" onDone={() => enter(step.answer)} />}
+                  {step?.setup && !step.answer && (
+                    <>
+                      <p>Your school asks you to sign in with a code from an app on your phone. You set this up once.</p>
+                      <AuthenticatorSetup {...step.setup} onCode={checkCode} />
+                    </>
+                  )}
+                  {step && !step.setup && (
+                    <>
+                      <p>{backup ? "Type one of the backup codes you saved." : "Open the authenticator app on your phone and type the code for DMS."}</p>
+                      <CodeForm key={String(backup)} onCode={checkCode} backup={backup} label={backup ? "Backup code" : "6-digit code"} button="Login" />
+                      <div className="mt-3 d-flex justify-content-between">
+                        <button type="button" className="btn btn-link p-0" onClick={() => setBackup(!backup)}>{backup ? "Use the app" : "I don't have my phone"}</button>
+                        <button type="button" className="btn btn-link p-0" onClick={() => startAgain()}>Back</button>
+                      </div>
+                      {backup && <p className="text-muted small mt-2 mb-0">No backup codes left? Ask your school's admin to reset your app.</p>}
+                    </>
+                  )}
+                  {!step && <form className="row g-3 " onSubmit={formik.handleSubmit}>
                     <div className="col-12">
                       <div className="form-group">
                         <label htmlFor="Email">Email </label>
@@ -130,6 +169,9 @@ function AdminLogin() {
                         {formik.submitCount > 0 && formik.errors.Password && (
                           <p className="text-danger">{formik.errors.Password}</p>
                         )}
+                        <div className="text-end mt-1">
+                          <Link to="/forgot-password" state={{ email: formik.values.Email }}>Forgot password?</Link>
+                        </div>
                       </div>
                     </div>
                     <div className="col-12">
@@ -154,7 +196,7 @@ function AdminLogin() {
                         Login
                       </button>
                     </div>
-                  </form>
+                  </form>}
                 </div>
                 <div className="card-footer bg-light m-0 p-0">
                   {alertType === "danger" ? (

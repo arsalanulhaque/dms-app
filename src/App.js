@@ -1,6 +1,7 @@
 import "bootstrap/dist/css/bootstrap.min.css";
 import Login from './Pages/Login'
 import AdminLogin from './Pages/AdminLogin'
+import { ForgotPassword, ResetPassword } from './Pages/ResetPassword';
 import Register from './Pages/Register'
 import Dashboard from './Pages/Dashboard'
 import Search from './Pages/Search'
@@ -18,6 +19,7 @@ import WeeklyReport from './Components/WeeklyReport';
 import ReminderSettings from './Components/ReminderSettings';
 import AssetManagement from './AssetManagement';
 import Modules from './AssetManagement/Modules';
+import SignInSecurity from './Pages/SignInSecurity';
 import './style.css';
 import {  Routes } from "react-router-dom";
 import { BrowserRouter, Route, } from 'react-router-dom';
@@ -32,6 +34,8 @@ function AppWrapper() {
           <Route index path='/' element={<Login />} />
           <Route index path='/login' element={<Login />} />
           <Route path='/admin' element={<AdminLogin />} />
+          <Route path='/forgot-password' element={<ForgotPassword />} />
+          <Route path='/reset-password' element={<ResetPassword />} />
           <Route path='/register' element={<Register />} />
 
           <Route path='/dashboard' element={<Dashboard />} />
@@ -49,6 +53,7 @@ function AppWrapper() {
           <Route path='/weekly-report' element={<WeeklyReport />} />
           <Route path='/reminder-settings' element={<ReminderSettings />} />
           <Route path='/modules' element={<Modules />} />
+          <Route path='/sign-in-security' element={<SignInSecurity />} />
           <Route path='/assetmanagement/*' element={<AssetManagement />} />
           
         </Routes>

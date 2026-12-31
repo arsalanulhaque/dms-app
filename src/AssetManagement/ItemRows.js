@@ -3,7 +3,7 @@
 import React from 'react';
 import { Box, Button, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
 
-const COLUMNS = [['AssetName', 'Name', 150], ['AssetTag', 'Asset ID', 130], ['SerialNumber', 'Serial number or IMEI', 170], ['BarCode', 'Barcode', 130]];
+const COLUMNS = [['AssetName', 'Name', 150], ['AssetTag', 'Asset ID', 130], ['SerialNumber', 'Serial number or IMEI', 170], ['MacAddress', 'MAC address', 150], ['BarCode', 'Barcode', 130]];
 export const MOST = 200;
 export const makeRows = (many, old = []) => Array.from({ length: many }, (x, i) => old[i] || {});
 

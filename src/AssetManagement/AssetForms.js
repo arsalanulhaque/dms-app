@@ -46,7 +46,7 @@ export const AssetForm = ({ open, asset, onClose, onSaved }) => {
         setMany(value);
         const n = Math.min(Math.floor(Number(value)) || 1, MOST);
         // The first row starts with what was already typed for a single item
-        setRows((old) => (n > 1 ? makeRows(n, old.length ? old : [{ AssetTag: form.AssetTag, SerialNumber: form.SerialNumber, BarCode: form.BarCode }]) : old.slice(0, 1)));
+        setRows((old) => (n > 1 ? makeRows(n, old.length ? old : [{ AssetTag: form.AssetTag, SerialNumber: form.SerialNumber, MacAddress: form.MacAddress, BarCode: form.BarCode }]) : old.slice(0, 1)));
     };
     const set = (name) => (value) => setForm((old) => ({ ...old, [name]: value }));
     const field = (name, label, extra) => <TextField size="small" label={label} value={form[name] ?? ''} onChange={(e) => set(name)(e.target.value)} {...extra} />;
@@ -83,6 +83,7 @@ export const AssetForm = ({ open, asset, onClose, onSaved }) => {
                 <CategoryPicker value={form.CategoryID} onChange={set('CategoryID')} />
                 {!bulk && field('AssetTag', 'Asset ID', { helperText: editing ? '' : 'Leave empty to create one' })}
                 {!bulk && field('SerialNumber', 'Serial number or IMEI', { helperText: imeiHint })}
+                {!bulk && field('MacAddress', 'MAC address')}
                 {field('Manufacturer', 'Manufacturer')}
                 {field('Model', 'Model')}
                 <RoomPicker value={form.RoomID} onChange={set('RoomID')} label="Belongs in" />

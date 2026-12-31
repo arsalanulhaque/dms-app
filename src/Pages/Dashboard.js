@@ -59,7 +59,6 @@ function Dashboard() {
             link: '/managedevicestatus'
         }
     ];
-    console.log(getSession());
 
     return (
         <>
@@ -68,6 +67,7 @@ function Dashboard() {
             <main id="main" className="main">
                 <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
                     <Box sx={{ mb: 4 }}>
+                        {getSession()?.logo && <img src={getSession().logo} alt="" style={{ backgroundColor: '#fff', padding: 12, borderRadius: 8, boxShadow: '0 0 12px rgba(1, 41, 112, 0.08)', maxHeight: 120, maxWidth: 260, objectFit: 'contain', marginBottom: 16 }} />}
                         <Typography variant="h4" component="h1" gutterBottom>
                             Welcome, {userName}! 👋
                         </Typography>

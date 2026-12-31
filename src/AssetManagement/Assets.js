@@ -43,7 +43,7 @@ export const Register = () => {
         && (!get('category') || a.CategoryID === Number(get('category')))
         && (!get('maker') || a.Manufacturer === get('maker'))
         && (!SHOW[get('show')] || SHOW[get('show')][1](a))
-        && (!words || [a.AssetName, a.AssetTag, a.SerialNumber, a.Model, a.BarCode, a.Holder].some((v) => (v || '').toLowerCase().includes(words))));
+        && (!words || [a.AssetName, a.AssetTag, a.SerialNumber, a.MacAddress, a.Model, a.BarCode, a.Holder].some((v) => (v || '').toLowerCase().includes(words))));
     const done = () => { setDialog(''); setSelected([]); reload(); reloadPlaces(); };
     const filtered = [...params.keys()].some((name) => name !== 'add');
     const closeForm = () => { setDialog(''); set('add')(''); };
@@ -97,7 +97,7 @@ export const AssetPage = () => {
     const disposed = isOut(asset);
     const missing = isMissing(asset);
     const done = () => { setDialog(''); reload(); reloadPlaces(); };
-    const details = [['Asset ID', asset.AssetTag], ['Serial number', asset.SerialNumber], ['Category', asset.CategoryName], ['Manufacturer', asset.Manufacturer], ['Model', asset.Model], ['Barcode', asset.BarCode], ['IMEI in DMS', !/^NO-IMEI-/.test(asset.IMEI || '') && asset.IMEI],
+    const details = [['Asset ID', asset.AssetTag], ['Serial number', asset.SerialNumber], ['MAC address', asset.MacAddress], ['Category', asset.CategoryName], ['Manufacturer', asset.Manufacturer], ['Model', asset.Model], ['Barcode', asset.BarCode], ['IMEI in DMS', !/^NO-IMEI-/.test(asset.IMEI || '') && asset.IMEI],
         ['Staff can book it in DMS', asset.DeviceID && !asset.DeviceRemoved ? 'Yes' : 'No'],
         ['Building', asset.BuildingName], ['Floor', asset.Floor], ['Department', asset.Department], ['Purchase date', showDate(asset.PurchaseDate)],
         ['Purchase cost', asset.PurchaseCost === null ? '' : `£${Number(asset.PurchaseCost).toFixed(2)}`], ['Warranty expiry', showDate(asset.WarrantyExpiry)], ['Added to register', showDate(asset.DateAdded)],

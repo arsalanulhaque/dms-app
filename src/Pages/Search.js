@@ -186,6 +186,16 @@ function Search() {
     });
   };
 
+  // Someone else can book or return a device between the scan and the button
+  const refused = (response) => {
+    if (!response?.isAxiosError) return false;
+    setAlertType("danger");
+    setMessage(response.data?.message || "The server could not be reached. Please try again.");
+    if (response.data) reset();
+    loadBookedDevices();
+    return true;
+  };
+
   const handleCheckout = () => {
     const body = {
       devices:
@@ -194,9 +204,7 @@ function Search() {
           : lstUnavailableDevices,
     };
     FetchData("device/checkout", "put", body, (response) => {
-      if (response?.error) {
-        setAlertType("danger");
-        setMessage(response?.data?.message);
+      if (refused(response)) {
       } else {
         setAlertType("success");
         setMessage(response?.data?.message);
@@ -209,9 +217,7 @@ function Search() {
   const handleCheckIn = () => {
     const body = { devices: lstIssuedDevices };
     FetchData("device/checkin", "put", body, (response) => {
-      if (response?.error) {
-        setAlertType("danger");
-        setMessage(response?.data?.message);
+      if (refused(response)) {
       } else {
         setAlertType("success");
         setMessage(response?.data?.message);

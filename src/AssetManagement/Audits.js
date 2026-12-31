@@ -95,7 +95,7 @@ const ResultDialog = ({ ask, onClose, onSave }) => {
     );
 };
 
-const Item = ({ record, locked, onMark, onAsk, flash }) => {
+const Item = ({ record, locked, onMark, onAsk, flash, elsewhere }) => {
     const [menu, setMenu] = useState(null);
     const choose = (run) => () => { setMenu(null); run(); };
     return (
@@ -107,6 +107,7 @@ const Item = ({ record, locked, onMark, onAsk, flash }) => {
                     {[record.AssetTag, record.SerialNumber && `S/N ${record.SerialNumber}`, record.Model].filter(Boolean).join('  |  ')}
                 </Typography>
                 {!locked && record.Holder && <Typography variant="body2" sx={{ color: '#1565c0' }}>On loan to {record.Holder}</Typography>}
+                {elsewhere && <Typography variant="body2" sx={{ color: '#b26a00' }}>Belongs in {record.ExpectedRoom || 'no room yet'}</Typography>}
                 {record.ActualRoom && <Typography variant="body2">Found in {record.ActualRoom}</Typography>}
                 {record.Notes && <Typography variant="body2">Note: {record.Notes}</Typography>}
                 {record.AuditedAt && <Typography variant="caption" color="text.secondary">{showDate(record.AuditedAt)} by {record.AuditedBy}</Typography>}
@@ -130,6 +131,16 @@ const Item = ({ record, locked, onMark, onAsk, flash }) => {
 };
 
 const ALL = 'all';
+// Every word that was typed is somewhere in the item's name or numbers
+const matches = (r, words) => {
+    const all = [r.AssetName, r.AssetTag, r.BarCode, r.SerialNumber, r.Manufacturer, r.Model, r.CategoryName].filter(Boolean).join('\n').toLowerCase();
+    return words.every((word) => all.includes(word));
+};
+// 0 when the name or a number is exactly what was typed, 1 when it contains it, 2 for the rest
+const distance = (r, typed) => {
+    const all = [r.AssetName, r.AssetTag, r.BarCode, r.SerialNumber].map((value) => String(value || '').toLowerCase());
+    return all.includes(typed) ? 0 : all.some((value) => value.includes(typed)) ? 1 : 2;
+};
 export const AuditPage = () => {
     const id = Number(useParams().id);
     const { api, can, notify, reloadPlaces } = useModule();
@@ -155,16 +166,33 @@ export const AuditPage = () => {
         if (r.Result !== 'Not audited') groups.get(key).done += 1;
     });
     const left = audit.total - audit.checked;
-    const shown = records.filter((r) => (room === ALL || (r.ExpectedRoomID || 0) === room) && (!filter || r.Result === filter));
+    const inRoom = (r) => room === ALL || (r.ExpectedRoomID || 0) === room;
+    const words = locked ? [] : code.toLowerCase().split(/\s+/).filter(Boolean);
+    const searching = words.length > 0;
+    const typed = words.join(' ');
+    // A search looks in every room: the closest match first, then the chosen room
+    const found = searching ? records.filter((r) => matches(r, words)).sort((a, b) => distance(a, typed) - distance(b, typed) || inRoom(b) - inRoom(a)) : [];
+    const shown = searching ? found : records.filter((r) => inRoom(r) && (!filter || r.Result === filter));
     const roomName = room === ALL ? 'All rooms' : groups.get(room)?.name;
 
     const mark = async (record, Result, extra = {}) => {
         await api('put', `audits/${id}/records`, { ids: [record.RecordID], Result, ...extra });
         setScan(null);
         setAsk(null);
+        setCode('');
         reload();
     };
-    const quickMark = (record, result) => mark(record, result).catch((err) => notify(err.message, 'error'));
+    const quickMark = async (record, result) => {
+        // Found through a search while standing in another room: the same as scanning it there
+        const moved = result === 'Verified' && Boolean(room) && !inRoom(record);
+        try {
+            await (moved ? mark(record, 'Moved', { ActualRoomID: room }) : mark(record, result));
+            if (!searching) return;
+            const name = `${record.AssetName} (${record.AssetTag})`;
+            setScan({ RecordID: record.RecordID, type: moved ? 'warning' : 'success', text: moved ? `${name} belongs in ${record.ExpectedRoom || 'no room'}. Recorded as found in ${roomName}.` : `${name}: ${RESULT_LABELS[result].toLowerCase()}.` });
+            box.current?.focus();
+        } catch (err) { notify(err.message, 'error'); }
+    };
     const submitScan = async (event) => {
         event.preventDefault();
         if (!code.trim()) return;
@@ -175,8 +203,12 @@ export const AuditPage = () => {
                     ? `${result.AssetName} (${result.AssetTag}) belongs in ${result.ExpectedRoom || 'no room'}. Recorded as found in ${roomName}.`
                     : `${result.AssetName} (${result.AssetTag}) found.` });
             reload();
-        } catch (err) { setScan({ type: 'error', text: err.message }); }
-        setCode('');
+            setCode('');
+        } catch (err) {
+            // Not a whole barcode or number, but the list below shows what it could be
+            setScan(found.length && err.status === 404 ? null : { type: 'error', text: err.message });
+            box.current?.select(); // the next scan replaces what was typed
+        }
         box.current?.focus();
     };
     const finish = async () => {
@@ -222,24 +254,24 @@ export const AuditPage = () => {
                 <Panel title="Rooms" sx={{ maxHeight: { xs: 240, md: 640 }, overflowY: 'auto' }}>
                     <List dense disablePadding>
                         {[{ key: ALL, name: 'All rooms', total: audit.total, done: Number(audit.checked) }, ...groups.values()].map((g) => (
-                            <ListItemButton key={g.key} selected={room === g.key} onClick={() => { setRoom(g.key); setScan(null); }} sx={{ borderRadius: 1 }}>
+                            <ListItemButton key={g.key} selected={room === g.key} onClick={() => { setRoom(g.key); setScan(null); setCode(''); }} sx={{ borderRadius: 1 }}>
                                 <ListItemText primary={g.name} secondary={g.done === g.total ? `All ${g.total} checked` : `${g.done} of ${g.total} checked`} secondaryTypographyProps={{ color: g.done === g.total ? 'success.main' : 'text.secondary' }} />
                             </ListItemButton>
                         ))}
                     </List>
                 </Panel>
-                <Panel title={`${roomName}${filter ? `, ${RESULT_LABELS[filter].toLowerCase()}` : ''}: ${items(shown.length)}`}>
+                <Panel title={searching ? `Search: ${items(found.length)}` : `${roomName}${filter ? `, ${RESULT_LABELS[filter].toLowerCase()}` : ''}: ${items(shown.length)}`}>
                     {!locked && (
                         <Box component="form" onSubmit={submitScan} sx={{ display: 'flex', gap: 1, mb: 1.5 }}>
-                            <TextField size="small" fullWidth inputRef={box} value={code} onChange={(e) => setCode(e.target.value)}
-                                label={room === ALL ? 'Scan or type a barcode, asset ID or serial number' : `Scan what you find in ${roomName}`}
-                                helperText={room === ALL ? 'Choose a room first if you want to catch items that are in the wrong room.' : 'An item that belongs somewhere else is recorded as found here.'} />
+                            <TextField size="small" fullWidth inputRef={box} value={code} onChange={(e) => { setCode(e.target.value); setScan(null); }}
+                                label={room === ALL ? 'Scan a barcode, or search by name or number' : `Scan or search for what you find in ${roomName}`}
+                                helperText={searching ? 'Press Found next to the item you see.' : room === ALL ? 'Choose a room first if you want to catch items that are in the wrong room.' : 'An item that belongs somewhere else is recorded as found here.'} />
                             <Button type="submit" variant="outlined" startIcon={<QrCodeScanner />} sx={{ height: 40 }}>Check</Button>
                         </Box>
                     )}
                     {scan && <Alert severity={scan.type} sx={{ mb: 1.5 }} onClose={() => setScan(null)}>{scan.text}</Alert>}
-                    {!shown.length && <Empty>No items to show.</Empty>}
-                    {shown.map((r) => <Item key={r.RecordID} record={r} locked={locked} onMark={quickMark} onAsk={setAsk} flash={scan?.RecordID === r.RecordID} />)}
+                    {!shown.length && !(searching && scan) && <Empty>{searching ? 'Nothing in this audit matches. Try fewer letters or numbers.' : 'No items to show.'}</Empty>}
+                    {shown.map((r) => <Item key={r.RecordID} record={r} locked={locked} onMark={quickMark} onAsk={setAsk} flash={scan?.RecordID === r.RecordID} elsewhere={searching && !inRoom(r)} />)}
                 </Panel>
             </Box>
             <FormDialog open={reopening} title={`Reopen ${audit.AuditName}?`} onClose={() => setReopening(false)} onSave={reopen} saveLabel="Reopen">
