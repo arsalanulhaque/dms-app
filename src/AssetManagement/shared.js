@@ -18,7 +18,9 @@ export const STATUSES = ['Active', 'Faulty', 'In repair', 'Missing'];
 export const OUT = ['Disposed', 'Deleted'];
 export const isOut = (asset) => OUT.includes(asset.AssetStatus);
 export const isMissing = (asset) => asset.AssetStatus === 'Missing';
-export const ROOM_TYPES = ['Classroom', 'Office', 'ICT suite', 'Staff room', 'Reception', 'Library', 'Hall', 'Store room', 'Server room', 'Room', 'Trolley or cabinet'];
+export const ROOM_TYPES = ['Classroom', 'Office', 'ICT suite', 'Staff room', 'Reception', 'Library', 'Hall', 'Store room', 'Server room', 'Room', 'Area in a room', 'Trolley or cabinet'];
+// These are kept inside a room, not directly on a floor
+export const IN_ROOM = ['Area in a room', 'Trolley or cabinet'];
 
 // ---------- server ----------
 const token = () => JSON.parse(localStorage.getItem('session') || '{}')?.assetToken;

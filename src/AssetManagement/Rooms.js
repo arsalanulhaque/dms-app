@@ -1,10 +1,10 @@
 // Main building > other buildings > rooms > trolleys and cabinets, and the Missing,
 // Disposed and Deleted containers. Only items are audited, so there is nothing about audits here.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
-import { Alert, Autocomplete, Box, Button, ButtonBase, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
-import { Add, Apartment, DeleteOutline, DeleteSweep, EditOutlined, GridView, SearchOff, ViewList } from '@mui/icons-material';
-import { AssetBrowser, BASE, Empty, FormDialog, Panel, Pick, ROOM_TYPES, RoomIcon, RoomPicker, Trail, Waiting, isMissing, isOut, items, useLoad, useModule } from './shared';
+import { Alert, Autocomplete, Box, Button, ButtonBase, Checkbox, FormControlLabel, Paper, Table, TableBody, TableCell, TableHead, TableRow, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { Add, Apartment, Close, DeleteOutline, DeleteSweep, EditOutlined, GridView, Layers, SearchOff, ViewList } from '@mui/icons-material';
+import { AssetBrowser, BASE, Empty, FormDialog, IN_ROOM, Panel, Pick, ROOM_TYPES, RoomIcon, RoomPicker, Trail, Waiting, isMissing, isOut, items, useLoad, useModule } from './shared';
 import { AssetForm, SelectedActions, useOnOpen } from './AssetForms';
 
 const buildingPath = (b) => (b.IsMain ? `${BASE}/rooms` : `${BASE}/rooms/building/${b.BuildingID}`);
@@ -14,12 +14,12 @@ const GRID = { display: 'grid', gap: 1.5, gridTemplateColumns: 'repeat(auto-fill
 const FLOORS = ['Basement', 'Ground floor', 'First floor', 'Second floor', 'Third floor', 'Fourth floor'];
 const NO_FLOOR = 'No floor chosen';
 const floorOrder = (name) => (name === NO_FLOOR ? 99 : FLOORS.includes(name) ? FLOORS.indexOf(name) : 50);
-const FloorPicker = ({ value, onChange }) => {
+const FloorPicker = ({ value, onChange, ...field }) => {
     const { places } = useModule();
     const others = [...new Set(places.rooms.map((r) => r.Floor).filter((f) => f && !FLOORS.includes(f)))].sort();
     return (
-        <Autocomplete freeSolo forcePopupIcon openOnFocus size="small" options={[...FLOORS, ...others]} value={value || ''} inputValue={value || ''}
-            onInputChange={(e, floor) => onChange(floor)} renderInput={(params) => <TextField {...params} label="Floor" helperText="Choose, or type another" />} />
+        <Autocomplete freeSolo forcePopupIcon openOnFocus size="small" options={[...others, ...FLOORS]} value={value || ''} inputValue={value || ''}
+            onInputChange={(e, floor) => onChange(floor)} renderInput={(params) => <TextField {...params} label="Floor" helperText="Choose, or type another" {...field} />} />
     );
 };
 
@@ -28,7 +28,7 @@ const RoomForm = ({ open, room, onClose }) => {
     const [form, setForm] = useState({});
     useOnOpen(open, () => setForm({ RoomType: 'Classroom', ...room }));
     const field = (name, label, extra) => <TextField size="small" label={label} value={form[name] || ''} onChange={(e) => setForm({ ...form, [name]: e.target.value })} {...extra} />;
-    const isTrolley = form.RoomType === 'Trolley or cabinet';
+    const isTrolley = IN_ROOM.includes(form.RoomType);
     const save = async () => {
         if (isTrolley && !form.ParentRoomID) throw new Error('Choose the room it is kept in.');
         const body = { ...form, ParentRoomID: isTrolley ? form.ParentRoomID : null };
@@ -41,7 +41,7 @@ const RoomForm = ({ open, room, onClose }) => {
         <FormDialog open={open} title={room?.RoomID ? `Edit ${room.RoomName}` : 'Add room'} onClose={onClose} onSave={save}>
             <Pick label="Type" value={form.RoomType} onChange={(RoomType) => setForm({ ...form, RoomType })} options={ROOM_TYPES} />
             <Box sx={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 2 }}>
-                {field('RoomName', isTrolley ? 'Trolley or cabinet name' : 'Room name', { required: true, autoFocus: true })}
+                {field('RoomName', isTrolley ? 'Name' : 'Room name', { required: true, autoFocus: true })}
                 {field('RoomNumber', 'Number')}
             </Box>
             {isTrolley ? (
@@ -57,6 +57,35 @@ const RoomForm = ({ open, room, onClose }) => {
                 </>
             )}
             {field('Description', 'Description', { multiline: true, minRows: 2 })}
+        </FormDialog>
+    );
+};
+
+// Puts the ticked rooms on a floor, in a building that is here or a new one, or both
+const NEW_BUILDING = 'new';
+const MoveRoomsDialog = ({ open, rooms, onClose, onSaved }) => {
+    const { places, api, can, reloadPlaces, notify } = useModule();
+    const [form, setForm] = useState({});
+    useOnOpen(open, () => setForm({}));
+    const isNew = form.BuildingID === NEW_BUILDING;
+    const count = `${rooms.length} room${rooms.length === 1 ? '' : 's'}`;
+    const save = async () => {
+        const Floor = form.Floor?.trim();
+        const NewBuilding = isNew ? form.NewBuilding?.trim() : '';
+        if (isNew && !NewBuilding) throw new Error('Type the name of the new building.');
+        if (!Floor && !form.BuildingID) throw new Error('Choose a floor or a building.');
+        const to = [NewBuilding || places.buildings.find((b) => b.BuildingID === form.BuildingID)?.BuildingName, Floor].filter(Boolean).join(', ');
+        await api('post', 'rooms/move', { Floor, NewBuilding, BuildingID: isNew ? '' : form.BuildingID, ids: rooms.map((r) => r.RoomID) });
+        await reloadPlaces();
+        notify(`${count} moved to ${to}.`);
+        onSaved();
+    };
+    return (
+        <FormDialog open={open} title={`Move ${count} to a floor or building`} onClose={onClose} onSave={save} saveLabel="Move">
+            <FloorPicker value={form.Floor} onChange={(Floor) => setForm((old) => ({ ...old, Floor }))} helperText="Choose, or type another. Empty leaves the floor as it is." />
+            <Pick label="Building" value={form.BuildingID || ''} onChange={(BuildingID) => setForm((old) => ({ ...old, BuildingID }))} options={[['', 'Leave as it is'], ...places.buildings.map((b) => [b.BuildingID, b.BuildingName]), ...(can.create ? [[NEW_BUILDING, 'A new building...']] : [])]} SelectProps={{ displayEmpty: true }} InputLabelProps={{ shrink: true }} />
+            {isNew && <TextField size="small" label="Name of the new building" required autoFocus value={form.NewBuilding || ''} onChange={(e) => setForm({ ...form, NewBuilding: e.target.value })} />}
+            <Typography variant="body2" color="text.secondary">{rooms.slice(0, 12).map((r) => r.Label).join(', ')}{rooms.length > 12 && ` and ${rooms.length - 12} more`}. The items in these rooms move along.</Typography>
         </FormDialog>
     );
 };
@@ -87,9 +116,16 @@ const Tile = ({ to, icon, title, lines, dashed }) => (
         {lines.filter(Boolean).map((line) => <Typography key={line} variant="body2" color="text.secondary">{line}</Typography>)}
     </ButtonBase>
 );
-const RoomTile = ({ room }) => (
-    <Tile to={`${BASE}/rooms/${room.RoomID}`} icon={<RoomIcon type={room.RoomType} sx={{ fontSize: 40, color: '#1976d2' }} />} title={room.RoomName} lines={[room.RoomNumber, items(room.AssetCount)]} />
-);
+const RoomTile = ({ room, ticked, onTick }) => {
+    const tile = <Tile to={`${BASE}/rooms/${room.RoomID}`} icon={<RoomIcon type={room.RoomType} sx={{ fontSize: 40, color: '#1976d2' }} />} title={room.RoomName} lines={[room.RoomNumber, items(room.AssetCount)]} />;
+    if (!onTick) return tile;
+    return (
+        <Box sx={{ position: 'relative', display: 'grid', borderRadius: 2, ...(ticked ? { outline: '2px solid #1976d2', bgcolor: '#eef4ff' } : {}) }}>
+            {tile}
+            <Checkbox size="small" checked={ticked} onChange={onTick} inputProps={{ 'aria-label': `Select ${room.Label}` }} sx={{ position: 'absolute', top: 2, left: 2 }} />
+        </Box>
+    );
+};
 
 // The heading card of a building or room: what it is and what you can do
 const PlaceCard = ({ icon, title, text, description, children }) => (
@@ -114,6 +150,9 @@ export const BuildingPage = () => {
     const [view, setView] = useState('tiles');
     const [dialog, setDialog] = useState('');
     const [floor, setFloor] = useState('');
+    const [picked, setPicked] = useState([]);
+    const mainID = places.buildings[0].BuildingID;
+    useEffect(() => setPicked([]), [id, mainID]); // another building or school
     const main = places.buildings[0];
     const building = id ? places.buildings.find((b) => b.BuildingID === Number(id)) : main;
     if (!building) return <Panel><Empty>This building no longer exists.</Empty><Button component={RouterLink} to={`${BASE}/rooms`}>Back to {main.BuildingName}</Button></Panel>;
@@ -128,6 +167,16 @@ export const BuildingPage = () => {
     const shown = words ? places.rooms.filter((r) => [r.Label, r.Department, r.RoomType, r.Floor, r.BuildingName].some((v) => (v || '').toLowerCase().includes(words))) : roomsIn(building);
     const groups = {};
     shown.forEach((r) => { const name = words ? r.BuildingName : r.Floor || NO_FLOOR; (groups[name] = groups[name] || []).push(r); });
+    // What is inside a room is always on that room's floor, so only whole rooms can be ticked
+    const canTick = (r) => can.update && !r.ParentRoomID;
+    const isPicked = (r) => picked.includes(r.RoomID);
+    const tick = (list, on) => setPicked((old) => [...old.filter((x) => !list.some((r) => r.RoomID === x)), ...(on ? list.map((r) => r.RoomID) : [])]);
+    const pickedRooms = places.rooms.filter(isPicked);
+    const TickAll = ({ rooms, label }) => {
+        const list = rooms.filter(canTick);
+        const on = list.filter(isPicked).length;
+        return list.length > 0 && <Checkbox size="small" checked={on === list.length} indeterminate={on > 0 && on < list.length} onChange={() => tick(list, on < list.length)} inputProps={{ 'aria-label': label }} />;
+    };
     const remove = async () => {
         if (!window.confirm(`Delete ${building.BuildingName}?`)) return;
         try {
@@ -161,15 +210,19 @@ export const BuildingPage = () => {
             )}
             {!shown.length && <Panel><Empty>{words ? 'No rooms match.' : 'No rooms here yet. Choose "Add room" to start.'}</Empty></Panel>}
             {view === 'tiles' && Object.entries(groups).sort(([a], [b]) => floorOrder(a) - floorOrder(b) || a.localeCompare(b)).map(([name, rooms]) => (
-                <Panel key={name} title={name} action={!words && can.create && name !== NO_FLOOR && <Button size="small" startIcon={<Add />} onClick={() => { setFloor(name); setDialog('room'); }}>Add room on this floor</Button>}><Box sx={GRID}>{rooms.map((r) => <RoomTile key={r.RoomID} room={r} />)}</Box></Panel>
+                <Panel key={name} title={name} action={!words && can.create && name !== NO_FLOOR && <Button size="small" startIcon={<Add />} onClick={() => { setFloor(name); setDialog('room'); }}>Add room on this floor</Button>}>
+                    {rooms.some(canTick) && <FormControlLabel sx={{ mb: 0.5, ml: -1 }} control={TickAll({ rooms, label: `Select all rooms: ${name}` })} label={<Typography variant="body2">Select all {rooms.filter(canTick).length}</Typography>} />}
+                    <Box sx={GRID}>{rooms.map((r) => <RoomTile key={r.RoomID} room={r} ticked={isPicked(r)} onTick={canTick(r) ? () => tick([r], !isPicked(r)) : null} />)}</Box>
+                </Panel>
             ))}
             {view === 'list' && shown.length > 0 && (
                 <Panel sx={{ overflowX: 'auto' }}>
                     <Table size="small">
-                        <TableHead><TableRow>{['Room', 'Type', 'Building', 'Floor', 'Department', 'Items'].map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
+                        <TableHead><TableRow>{can.update && <TableCell padding="checkbox">{TickAll({ rooms: shown, label: 'Select all rooms in the list' })}</TableCell>}{['Room', 'Type', 'Building', 'Floor', 'Department', 'Items'].map((h) => <TableCell key={h}>{h}</TableCell>)}</TableRow></TableHead>
                         <TableBody>
                             {shown.map((r) => (
-                                <TableRow key={r.RoomID} hover>
+                                <TableRow key={r.RoomID} hover selected={isPicked(r)}>
+                                    {can.update && <TableCell padding="checkbox">{canTick(r) && <Checkbox size="small" checked={isPicked(r)} onChange={() => tick([r], !isPicked(r))} inputProps={{ 'aria-label': `Select ${r.Label}` }} />}</TableCell>}
                                     <TableCell><RouterLink to={`${BASE}/rooms/${r.RoomID}`}>{r.Label}</RouterLink></TableCell>
                                     {[r.RoomType, r.BuildingName, r.Floor, r.Department, r.AssetCount].map((v, i) => <TableCell key={i}>{v}</TableCell>)}
                                 </TableRow>
@@ -185,6 +238,14 @@ export const BuildingPage = () => {
                         <Tile dashed to={`${BASE}/rooms/deleted`} icon={<DeleteOutline sx={{ fontSize: 40, color: '#6b7688' }} />} title="Deleted" lines={[items(places.deleted)]} /></Box>
                 </Panel>
             )}
+            {pickedRooms.length > 0 && (
+                <Paper elevation={6} role="region" aria-label="Actions for the selected rooms" sx={{ position: 'sticky', bottom: 12, zIndex: 20, mt: 2, px: 2, py: 1, display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', border: '1px solid #1976d2', borderRadius: 2 }}>
+                    <Typography sx={{ fontWeight: 600, color: '#012970', mr: 'auto' }}>{pickedRooms.length} room{pickedRooms.length === 1 ? '' : 's'} selected</Typography>
+                    <Button variant="contained" startIcon={<Layers />} onClick={() => setDialog('floor')}>Move to floor or building</Button>
+                    <Button startIcon={<Close />} color="inherit" onClick={() => setPicked([])}>Clear</Button>
+                </Paper>
+            )}
+            <MoveRoomsDialog open={dialog === 'floor'} rooms={pickedRooms} onClose={() => setDialog('')} onSaved={() => { setDialog(''); setPicked([]); }} />
             <RoomForm open={dialog === 'room'} room={{ BuildingID: building.BuildingID, Floor: floor }} onClose={() => setDialog('')} />
             <BuildingForm open={dialog === 'building'} building={building} onClose={() => setDialog('')} />
             <BuildingForm open={dialog === 'addBuilding'} onClose={() => setDialog('')} />
@@ -253,7 +314,7 @@ export const RoomPage = () => {
                 {can.update && <Button startIcon={<EditOutlined />} onClick={() => setDialog('room')}>Edit room</Button>}
                 {can.remove && <Button color="error" startIcon={<DeleteOutline />} onClick={remove}>Delete room</Button>}
             </PlaceCard>
-            {trolleys.length > 0 && <Panel title="Trolleys and cabinets in this room"><Box sx={GRID}>{trolleys.map((r) => <RoomTile key={r.RoomID} room={r} />)}</Box></Panel>}
+            {trolleys.length > 0 && <Panel title="Inside this room"><Box sx={GRID}>{trolleys.map((r) => <RoomTile key={r.RoomID} room={r} />)}</Box></Panel>}
             <Panel title={data ? `${items(assets.length)} in this room` : 'Items in this room'} action={(
                 can.create && <Button variant="contained" startIcon={<Add />} onClick={() => setDialog('asset')}>Add asset here</Button>
             )}>

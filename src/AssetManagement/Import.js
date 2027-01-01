@@ -191,7 +191,7 @@ export default function Import() {
         <>
             {done && (
                 <Alert severity="success" sx={{ mb: 2 }} action={<Button color="inherit" component={RouterLink} to={`${BASE}/rooms`}>See the rooms</Button>}>
-                    Done. {items(done.added)} added{done.filled > 0 && `, ${done.filled} filled in`} and {done.rooms} {done.rooms === 1 ? 'room' : 'rooms'} made. If something is not right, press "Undo last action" at the top to take the whole import back.
+                    Done. {items(done.added)} added{done.filled > 0 && `, ${done.filled} filled in`} and {done.rooms} {done.rooms === 1 ? 'room' : 'rooms'} made. Rooms on the wrong floor or in the wrong building? Tick them in Buildings and Rooms and press "Move to floor or building". If something else is not right, press "Undo last action" at the top to take the whole import back.
                 </Alert>
             )}
             <Panel title="Import from Excel">
@@ -264,6 +264,9 @@ export default function Import() {
                         </Box>
                         <Problems severity="warning" title={`${items(totals.skipped)} will be skipped`} rows={found.skipped} total={totals.skipped} />
                         <Problems severity="info" title={`${found.noteCount} ${found.noteCount === 1 ? 'detail needs' : 'details need'} a look. These items are still imported.`} rows={found.notes} total={found.noteCount} />
+                        {found.rooms.length > 1 && !found.rooms.some((r) => r.floor) && (
+                            <Alert severity="info" sx={{ mb: 2.5 }}>This file does not say which floor the rooms are on. If your old system has an "Audit Report", export that one instead: it lists the floors. Or import this file as it is, then tick the rooms in Buildings and Rooms and press "Move to floor or building".</Alert>
+                        )}
                         <RoomsToAdd found={found} />
                         {found.categories.length > 0 && <Typography sx={{ mb: 2.5 }}><b>New categories:</b> {found.categories.join(', ')}</Typography>}
                         <ItemsToAdd list={found.items} />
