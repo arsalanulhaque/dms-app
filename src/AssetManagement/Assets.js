@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, Box, Button, Tab, Table, TableBody, TableCell, TableHead, TableRow, Tabs, TextField, Typography } from '@mui/material';
 import { Add, DeleteOutline, DeleteSweep, EditOutlined, FactCheck, MoveDown, Restore, SearchOff, TaskAlt } from '@mui/icons-material';
-import { AssetBrowser, BASE, CategoryIcon, DueChip, Empty, OUT, Panel, Pick, ResultChip, RoomPicker, STATUSES, StatusChip, Trail, Waiting, isDue, isMissing, isOut, items, showDate, showTime, useLoad, useModule } from './shared';
+import { AssetBrowser, BASE, CategoryIcon, DueChip, Empty, OUT, Panel, Pick, ResultChip, RoomPicker, STATUSES, StatusChip, Trail, Waiting, isDue, isMissing, isOut, items, roomsInside, showDate, showTime, useLoad, useModule } from './shared';
 import { AssetForm, AuditDialog, FoundDialog, MoveDialog, OutDialog, SelectedActions, WAYS } from './AssetForms';
 
 const inDays = (value) => (new Date(value) - new Date(new Date().toDateString())) / 86400000;
@@ -35,8 +35,8 @@ export const Register = () => {
 
     const words = get('q').trim().toLowerCase();
     const room = Number(get('room'));
-    // Choosing a room also shows what is in its trolleys and cabinets
-    const rooms = new Set(places.rooms.filter((r) => r.RoomID === room || r.ParentRoomID === room).map((r) => r.RoomID));
+    // Choosing a room also shows everything in the rooms inside it
+    const rooms = new Set([room, ...roomsInside(places.rooms, room).map((r) => r.RoomID)]);
     const rows = data.filter((a) => isOut(a) === OUT.includes(get('status'))
         && (!get('status') || a.AssetStatus === get('status'))
         && (!room || rooms.has(a.RoomID))

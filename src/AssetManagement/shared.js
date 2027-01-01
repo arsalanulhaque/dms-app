@@ -112,6 +112,12 @@ export const Progress = ({ done, total }) => (
 );
 
 // ---------- controls ----------
+// The rooms around a room, nearest first, and everything inside it
+export const roomsAround = (rooms, room) => {
+    const parent = room?.ParentRoomID && rooms.find((r) => r.RoomID === room.ParentRoomID);
+    return parent ? [parent, ...roomsAround(rooms, parent)] : [];
+};
+export const roomsInside = (rooms, roomID) => rooms.filter((r) => r.ParentRoomID === roomID).flatMap((r) => [r, ...roomsInside(rooms, r.RoomID)]);
 export const RoomPicker = ({ value, onChange, label = 'Room', exclude, only, ...rest }) => {
     const { places } = useModule();
     const options = places.rooms.filter((r) => r.RoomID !== exclude && (!only || only(r)))
